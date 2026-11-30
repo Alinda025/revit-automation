@@ -1,0 +1,833 @@
+{
+  "Uuid": "273d68d36e7d50a8a51cedc1e7b638c5",
+  "IsCustomNode": false,
+  "Description": "Sheet renumbering (step-by-step version). When sheets are added or reordered, renumbering them by hand often fails because Revit does not allow two sheets with the same number at the same time. This tool sorts the sheets, gives them temporary numbers first and then the final numbers, so no conflict can happen.",
+  "Name": "G_sheet_renumbering_steps",
+  "ElementResolver": {
+    "ResolutionMap": {}
+  },
+  "Inputs": [],
+  "Outputs": [],
+  "Nodes": [
+    {
+      "Id": "0067c39327b65e9f987a4d968d75a456",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "79aa08a3ea295de3b0184d98867e8df0",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "W-",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "b93839f9331f5b71943ed1e6540c2680",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "3b3400636d0e5a7abcb5cc8f13173f15",
+          "Name": "",
+          "Description": "int",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.IntegerSlider64Bit, CoreNodeModels",
+      "NodeType": "NumberInputNode",
+      "NumberType": "Integer",
+      "MaximumValue": 999,
+      "MinimumValue": 0,
+      "StepValue": 1,
+      "InputValue": 1,
+      "Description": "Produces integer values"
+    },
+    {
+      "Id": "20c47c501f6c5506ae09cc2c60c0719a",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "67a65c1750e85db49541e49987da4dae",
+          "Name": "",
+          "Description": "int",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.IntegerSlider64Bit, CoreNodeModels",
+      "NodeType": "NumberInputNode",
+      "NumberType": "Integer",
+      "MaximumValue": 10,
+      "MinimumValue": 1,
+      "StepValue": 1,
+      "InputValue": 1,
+      "Description": "Produces integer values"
+    },
+    {
+      "Id": "34a274e3242c5ed7ae499832063e588b",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "591532ac3ddc5430bf6970b722544747",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "number",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "ac641da57ee45591b246178b67d15220",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "f898991514985356b89e8a234544430a",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "e22bbbdae5445f7aacd248b4ad0977ce",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "c588b92e001d531eb49404cbd29e7062",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "3;",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "Id": "e508aec0d7a4553fa096593bc7d8de10",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "33f72b813de15e13a70ca5614bcce118",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "\"TMP-\";",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 1: Collect and sort the sheets ----------\ndef collect_sheets(sort_by, only_starting_with):\n    \"\"\"Returns rows: [sheet_id, current_number, name] in the chosen order (placeholders are skipped).\"\"\"\n    rows = []\n    for sheet in FilteredElementCollector(doc).OfClass(ViewSheet):\n        if sheet.IsPlaceholder or not sheet.SheetNumber.startswith(only_starting_with or ''):\n            continue\n        rows.append([id_int(sheet.Id), sheet.SheetNumber, sheet.Name])\n    column = 2 if sort_by.strip().lower() == 'name' else 1\n    return sorted(rows, key=lambda r: r[column])\n\nOUT = collect_sheets(IN[0], IN[1])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "c3bbdd229c385040861eb271085b307f",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "b3e68c0183895520886e654183f40bc3",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "656ba46e13795309a02cb6fcef17ada5",
+          "Name": "IN[1]",
+          "Description": "Input #1",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "02faa71deb285136a1df682fa19133c8",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 2: Compute the new numbers ----------\ndef new_numbers(sheets, prefix, start, step, digits):\n    \"\"\"Returns rows: [sheet_id, old_number, new_number].\"\"\"\n    plan = []\n    for index, (sheet_id, number, name) in enumerate(sheets):\n        plan.append([sheet_id, number, '%s%s' % (prefix, str(int(start) + index * int(step)).zfill(int(digits)))])\n    taken = set(s.SheetNumber for s in FilteredElementCollector(doc).OfClass(ViewSheet)) - set(r[1] for r in plan)\n    clashes = [r[2] for r in plan if r[2] in taken]\n    if clashes:\n        raise Exception('These numbers are used by sheets outside the selection: %s' % ', '.join(clashes))\n    return plan\n\nOUT = new_numbers(IN[0], IN[1], IN[2], IN[3], IN[4])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "44b43fc8aacf553280306a6875839434",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "c92485a14ca95ece86db794c8319aaa9",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "a81d1cc64456590ea92c8697129e649d",
+          "Name": "IN[1]",
+          "Description": "Input #1",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "44b64504947853079481921a8b508502",
+          "Name": "IN[2]",
+          "Description": "Input #2",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "8508ba77829c5c54ae39f1d2fb8637a6",
+          "Name": "IN[3]",
+          "Description": "Input #3",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "852355f138715411a65e20263d80175c",
+          "Name": "IN[4]",
+          "Description": "Input #4",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "42086cbf08395288b4ef763c1c0c88ad",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 3: Give every sheet a temporary number ----------\ndef temporary_numbers(plan, temp_prefix):\n    \"\"\"Step 1 of 2: unique temporary numbers, so the final numbers cannot conflict.\"\"\"\n    TransactionManager.Instance.EnsureInTransaction(doc)\n    for index, (sheet_id, old, new) in enumerate(plan):\n        get(sheet_id).SheetNumber = '%s%04d' % (temp_prefix, index)\n    TransactionManager.Instance.TransactionTaskDone()\n    return len(plan)\n\nOUT = temporary_numbers(IN[0], IN[1])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "9b3d3963a2a258e8866b9f7da1a8f9cb",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "6ba7c0d27e24544abcb4adbe12b7f515",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "7f624998aab150589b0e1246a9021539",
+          "Name": "IN[1]",
+          "Description": "Input #1",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "0e18650670e65ca09d03b53388747d16",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 4: Give every sheet its final number ----------\ndef final_numbers(plan, temp_done):\n    \"\"\"Step 2 of 2: the final numbers.\"\"\"\n    TransactionManager.Instance.EnsureInTransaction(doc)\n    for sheet_id, old, new in plan:\n        get(sheet_id).SheetNumber = new\n    TransactionManager.Instance.TransactionTaskDone()\n    return len(plan)\n\nOUT = final_numbers(IN[0], IN[1])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "9e79f6f5ac1e559ead17bacfbc707c7f",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "623b9d45cfc95e93b98749e4dafb6b12",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "e716923c6e5d5c669ef58a4a06d6e2ec",
+          "Name": "IN[1]",
+          "Description": "Input #1",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "2b53d9bede0555238853e04a4e6bd470",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 5: Check that all numbers are unique ----------\ndef check_unique(final_done):\n    numbers = [s.SheetNumber for s in FilteredElementCollector(doc).OfClass(ViewSheet)]\n    return sorted(set(n for n in numbers if numbers.count(n) > 1))\n\nOUT = check_unique(IN[0])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "28d3b7f2987257578c63038c338cdbf4",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "8280aa745ec859fd97e74e002b43e682",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "f7466b53e26451ab815460ace61b720b",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 6: Report old and new numbers ----------\ndef report_numbers(plan, duplicates):\n    lines = ['%s -> %s' % (old, new) for sheet_id, old, new in plan]\n    lines.append('Duplicate numbers: %s' % ', '.join(duplicates) if duplicates else 'All sheet numbers are unique.')\n    return lines\n\nOUT = report_numbers(IN[0], IN[1])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "84c5fe7e19ac5392afeb4921f7933f87",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "7413d3def47b5dbdb62bebf0a25f79b8",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "a84f4d3902b45d549da54fda9bdcfd17",
+          "Name": "IN[1]",
+          "Description": "Input #1",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "3ef9c507c6b05a188e915743eaf4bf3b",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "CoreNodeModels.Watch, CoreNodeModels",
+      "NodeType": "ExtensionNode",
+      "Id": "fe55d1f6c61a597793f3cb50f2571e78",
+      "Inputs": [
+        {
+          "Id": "28fa9aa2e3305c54865558e2459b27a3",
+          "Name": "",
+          "Description": "Node to show output from",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "7dc407bbbef6513cb068c192323d8b91",
+          "Name": "",
+          "Description": "Node output",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Visualize the output of node."
+    }
+  ],
+  "Connectors": [
+    {
+      "Start": "591532ac3ddc5430bf6970b722544747",
+      "End": "b3e68c0183895520886e654183f40bc3",
+      "Id": "e645543c440056b186bf44b80efd4f5c",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "f898991514985356b89e8a234544430a",
+      "End": "656ba46e13795309a02cb6fcef17ada5",
+      "Id": "f4a6b7d8426e59d98d786c069cf196df",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "02faa71deb285136a1df682fa19133c8",
+      "End": "c92485a14ca95ece86db794c8319aaa9",
+      "Id": "52894a67f58a5cccaf9180b73cf175a6",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "79aa08a3ea295de3b0184d98867e8df0",
+      "End": "a81d1cc64456590ea92c8697129e649d",
+      "Id": "d38f9a685baf5469a84b3806896568d4",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "3b3400636d0e5a7abcb5cc8f13173f15",
+      "End": "44b64504947853079481921a8b508502",
+      "Id": "f9d484c762075bc788b10ee540b0e145",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "67a65c1750e85db49541e49987da4dae",
+      "End": "8508ba77829c5c54ae39f1d2fb8637a6",
+      "Id": "479582873dbf501cbfd424b221b5059a",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "c588b92e001d531eb49404cbd29e7062",
+      "End": "852355f138715411a65e20263d80175c",
+      "Id": "354b3db10e0859bf8effb393071ad353",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "42086cbf08395288b4ef763c1c0c88ad",
+      "End": "6ba7c0d27e24544abcb4adbe12b7f515",
+      "Id": "8fe228aded3c5813b3e5cfef9d7d9d0f",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "33f72b813de15e13a70ca5614bcce118",
+      "End": "7f624998aab150589b0e1246a9021539",
+      "Id": "c0201707ef4c50cf9f18f3435afc2fa5",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "42086cbf08395288b4ef763c1c0c88ad",
+      "End": "623b9d45cfc95e93b98749e4dafb6b12",
+      "Id": "9617d9bfbf925343a4a23f337f226cc5",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "0e18650670e65ca09d03b53388747d16",
+      "End": "e716923c6e5d5c669ef58a4a06d6e2ec",
+      "Id": "ef76ab46f9135c6da0857c5ff2441d1a",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "2b53d9bede0555238853e04a4e6bd470",
+      "End": "8280aa745ec859fd97e74e002b43e682",
+      "Id": "84b5df34b85d58b6a52959b13c840b52",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "42086cbf08395288b4ef763c1c0c88ad",
+      "End": "7413d3def47b5dbdb62bebf0a25f79b8",
+      "Id": "1633c9b8a4d859a2bc083d11a1fc498b",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "f7466b53e26451ab815460ace61b720b",
+      "End": "a84f4d3902b45d549da54fda9bdcfd17",
+      "Id": "f518e49d780b5ee099a613d4a4a70bd5",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "3ef9c507c6b05a188e915743eaf4bf3b",
+      "End": "28fa9aa2e3305c54865558e2459b27a3",
+      "Id": "4f53729ee76f58a2bba3fe056cbfeecf",
+      "IsHidden": "False"
+    }
+  ],
+  "Dependencies": [],
+  "NodeLibraryDependencies": [],
+  "Thumbnail": "",
+  "GraphDocumentationURL": null,
+  "ExtensionWorkspaceData": [],
+  "Author": "Alinda Bhattacharjee",
+  "Linting": {
+    "activeLinter": "None",
+    "activeLinterId": "7b75fb44-43fd-4631-a878-29f4d5d8399a",
+    "warningCount": 0,
+    "errorCount": 0
+  },
+  "Bindings": [],
+  "View": {
+    "Dynamo": {
+      "ScaleFactor": 1.0,
+      "HasRunWithoutCrash": true,
+      "IsVisibleInDynamoLibrary": true,
+      "Version": "2.17.0.3472",
+      "RunType": "Manual",
+      "RunPeriod": "1000"
+    },
+    "Camera": {
+      "Name": "Background Preview",
+      "EyeX": -17.0,
+      "EyeY": 24.0,
+      "EyeZ": 50.0,
+      "LookX": 12.0,
+      "LookY": -13.0,
+      "LookZ": -58.0,
+      "UpX": 0.0,
+      "UpY": 1.0,
+      "UpZ": 0.0
+    },
+    "ConnectorPins": [],
+    "NodeViews": [
+      {
+        "Name": "Number prefix",
+        "ShowGeometry": true,
+        "Id": "0067c39327b65e9f987a4d968d75a456",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 80
+      },
+      {
+        "Name": "Start number",
+        "ShowGeometry": true,
+        "Id": "b93839f9331f5b71943ed1e6540c2680",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 220
+      },
+      {
+        "Name": "Step",
+        "ShowGeometry": true,
+        "Id": "20c47c501f6c5506ae09cc2c60c0719a",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 360
+      },
+      {
+        "Name": "Sort by (\"number\" or \"name\")",
+        "ShowGeometry": true,
+        "Id": "34a274e3242c5ed7ae499832063e588b",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 500
+      },
+      {
+        "Name": "Only sheets whose current number starts with (empty = all)",
+        "ShowGeometry": true,
+        "Id": "ac641da57ee45591b246178b67d15220",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 640
+      },
+      {
+        "Name": "Number of digits (company standard)",
+        "ShowGeometry": true,
+        "Id": "e22bbbdae5445f7aacd248b4ad0977ce",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 980
+      },
+      {
+        "Name": "Temporary prefix used during renumbering",
+        "ShowGeometry": true,
+        "Id": "e508aec0d7a4553fa096593bc7d8de10",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 1120
+      },
+      {
+        "Name": "Step 1 – Collect and sort the sheets",
+        "ShowGeometry": true,
+        "Id": "c3bbdd229c385040861eb271085b307f",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 520,
+        "Y": 200
+      },
+      {
+        "Name": "Step 2 – Compute the new numbers",
+        "ShowGeometry": true,
+        "Id": "44b43fc8aacf553280306a6875839434",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 1000,
+        "Y": 80
+      },
+      {
+        "Name": "Step 3 – Give every sheet a temporary number",
+        "ShowGeometry": true,
+        "Id": "9b3d3963a2a258e8866b9f7da1a8f9cb",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 1480,
+        "Y": 200
+      },
+      {
+        "Name": "Step 4 – Give every sheet its final number",
+        "ShowGeometry": true,
+        "Id": "9e79f6f5ac1e559ead17bacfbc707c7f",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 1960,
+        "Y": 80
+      },
+      {
+        "Name": "Step 5 – Check that all numbers are unique",
+        "ShowGeometry": true,
+        "Id": "28d3b7f2987257578c63038c338cdbf4",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 2440,
+        "Y": 200
+      },
+      {
+        "Name": "Step 6 – Report old and new numbers",
+        "ShowGeometry": true,
+        "Id": "84c5fe7e19ac5392afeb4921f7933f87",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 2920,
+        "Y": 80
+      },
+      {
+        "Name": "Watch: result",
+        "ShowGeometry": true,
+        "Id": "fe55d1f6c61a597793f3cb50f2571e78",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 3400,
+        "Y": 80
+      }
+    ],
+    "Annotations": [
+      {
+        "Id": "28755085a3455a1f814fc7133ddab8f7",
+        "Title": "Controllable inputs (change these per project)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "0067c39327b65e9f987a4d968d75a456",
+          "b93839f9331f5b71943ed1e6540c2680",
+          "20c47c501f6c5506ae09cc2c60c0719a",
+          "34a274e3242c5ed7ae499832063e588b",
+          "ac641da57ee45591b246178b67d15220"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 20,
+        "Width": 380,
+        "Height": 780,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 730,
+        "TextblockHeight": 40.0,
+        "Background": "#FFB5D3A0"
+      },
+      {
+        "Id": "570b7c599f035e13a7bc2a9574a93aa9",
+        "Title": "Fixed rules (company standards, change with care)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "e22bbbdae5445f7aacd248b4ad0977ce",
+          "e508aec0d7a4553fa096593bc7d8de10"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 920,
+        "Width": 380,
+        "Height": 360,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 970,
+        "InitialHeight": 310,
+        "TextblockHeight": 40.0,
+        "Background": "#FFD8D8D8"
+      },
+      {
+        "Id": "2112028a1eae5962917ec7e6aaad71a3",
+        "Title": "Algorithm steps (one Python node per step, run left to right)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "c3bbdd229c385040861eb271085b307f",
+          "44b43fc8aacf553280306a6875839434",
+          "9b3d3963a2a258e8866b9f7da1a8f9cb",
+          "9e79f6f5ac1e559ead17bacfbc707c7f",
+          "28d3b7f2987257578c63038c338cdbf4",
+          "84c5fe7e19ac5392afeb4921f7933f87"
+        ],
+        "HasNestedGroups": false,
+        "Left": 500,
+        "Top": 20,
+        "Width": 2780,
+        "Height": 340,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 290,
+        "TextblockHeight": 40.0,
+        "Background": "#FFA4E1FF"
+      },
+      {
+        "Id": "1e6b53fc84d159a1843b180479459208",
+        "Title": "Output",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "fe55d1f6c61a597793f3cb50f2571e78"
+        ],
+        "HasNestedGroups": false,
+        "Left": 3380,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFFFC999"
+      }
+    ],
+    "X": 40.0,
+    "Y": 40.0,
+    "Zoom": 0.45
+  }
+}

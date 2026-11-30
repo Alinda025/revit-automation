@@ -1,0 +1,5 @@
+direction,source_type,diameter_mm,target_type
+Wavin -> Geberit,Wavin AS,110,Geberit Silent-db20
+Wavin -> Geberit,Wavin AS - Bend 45 : 110,110,Geberit Silent-db20 - Bend 45 : 110
+Geberit -> Wavin,Geberit Silent-db20,110,Wavin AS
+Geberit -> Wavin,Geberit Silent-db20 - Bend 45 : 110,110,Wavin AS - Bend 45 : 110

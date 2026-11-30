@@ -1,0 +1,454 @@
+{
+  "Uuid": "be7b443d14485f29af626440cfdf5d61",
+  "IsCustomNode": false,
+  "Description": "Product swap: Wavin ↔ Geberit (single-node version). When a project changes supplier, every pipe, fitting and accessory has to be switched to the matching product of the other brand by diameter. This tool swaps the types from a mapping table and checks that every connection is still connected afterwards.",
+  "Name": "C_product_swap_single",
+  "ElementResolver": {
+    "ResolutionMap": {}
+  },
+  "Inputs": [],
+  "Outputs": [],
+  "Nodes": [
+    {
+      "Id": "62cdda4def405b56b6937fe952640b9b",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "4607ce83f9ff5c77aaf1d9d7293222ac",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "Wavin -> Geberit",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "99054d043195570f95542d0e7491955d",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "78340769dae95b95b03974e85e6ae1d7",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "Sanitary, Rainwater",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "caa0b0545bc0550592c2be3ff84e6fa1",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "f187cf9ea3d452dd873c3b21adfb2929",
+          "Name": "",
+          "Description": "bool",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.BoolSelector, CoreNodeModels",
+      "NodeType": "BooleanInputNode",
+      "InputValue": true,
+      "Description": "Enables selection between True and False"
+    },
+    {
+      "Id": "ba1312187517534bac3d253cb058d576",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "26f357157f935a949ef5abcec5ecabe4",
+          "Name": "",
+          "Description": "file",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.Filename, CoreNodeModels",
+      "NodeType": "ExtensionNode",
+      "HintPath": "C:\\Projects\\product_mapping.csv",
+      "InputValue": "C:\\Projects\\product_mapping.csv",
+      "Description": "Allows you to select a file on the system and returns its file path"
+    },
+    {
+      "Id": "b7b30815be29556e83ce0e1d6739bb9e",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "cec26d6e2eb25b32b00115f498b6c7f7",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "0.5;",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 1: Load the product mapping table ----------\nimport csv\n\n\ndef load_mapping(mapping_path, direction):\n    \"\"\"CSV columns: direction, source_type, diameter_mm, target_type.\n    Pipe types use the type name; fittings and accessories use \"Family : Type\".\n    Returns rows: [source_type, diameter_mm, target_type] for the chosen direction.\"\"\"\n    rows = []\n    with open(mapping_path, newline='', encoding='utf-8-sig') as handle:\n        for line in csv.DictReader(handle):\n            if line['direction'].strip().lower() == direction.strip().lower():\n                rows.append([line['source_type'].strip(), float(line['diameter_mm']), line['target_type'].strip()])\n    if not rows:\n        raise Exception('No mapping rows for direction \"%s\".' % direction)\n    return rows\n\n\n# ---------- Step 2: Collect pipes, fittings and accessories of the systems ----------\ndef current_type_name(element):\n    if isinstance(element, Pipe):\n        return element.PipeType.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return type_full_name(element.Symbol)\n\n\ndef collect_elements(systems):\n    \"\"\"Returns rows: [element_id, current_type_name, diameter_mm, connected_count_before].\"\"\"\n    keywords = [s.strip().lower() for s in systems.split(',') if s.strip()]\n    rows = []\n    for category in (BuiltInCategory.OST_PipeCurves, BuiltInCategory.OST_PipeFitting, BuiltInCategory.OST_PipeAccessory):\n        for element in FilteredElementCollector(doc).OfCategory(category).WhereElementIsNotElementType():\n            system = element.get_Parameter(BuiltInParameter.RBS_SYSTEM_NAME_PARAM)\n            name = (system.AsString() or '').lower() if system is not None else ''\n            if not any(k in name for k in keywords):\n                continue\n            connectors = connectors_of(element)\n            diameter = max([connector_size_mm(c) for c in connectors] or [0])\n            rows.append([id_int(element.Id), current_type_name(element), diameter,\n                         sum(1 for c in connectors if c.IsConnected)])\n    return rows\n\n\n# ---------- Step 3: Look up the target type for each element ----------\ndef type_index():\n    \"\"\"name -> type id for pipe types and for all fitting/accessory family types.\"\"\"\n    index = {}\n    for pipe_type in FilteredElementCollector(doc).OfClass(PipeType):\n        index[pipe_type.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()] = id_int(pipe_type.Id)\n    for symbol in FilteredElementCollector(doc).OfClass(FamilySymbol):\n        index[type_full_name(symbol)] = id_int(symbol.Id)\n    return index\n\n\ndef lookup_targets(elements, mapping, diameter_tolerance):\n    \"\"\"Returns [mapped_rows, unmapped_rows]; mapped rows get the target type id appended.\"\"\"\n    index = type_index()\n    mapped, unmapped = [], []\n    for row in elements:\n        element_id, type_name, diameter, connected = row\n        target = None\n        for source, map_diameter, target_name in mapping:\n            if source == type_name and abs(map_diameter - diameter) <= diameter_tolerance:\n                target = index.get(target_name)\n                break\n        (mapped if target else unmapped).append(row + ([target] if target else []))\n    return [mapped, unmapped]\n\n\n# ---------- Step 4: Change the types, keeping size and position ----------\ndef swap_types(lookup, preview):\n    \"\"\"Changes the type of every mapped element. Pipes get their diameter set back afterwards.\n    Returns the ids of the swapped elements.\"\"\"\n    mapped = lookup[0]\n    if preview:\n        return []\n    swapped = []\n    TransactionManager.Instance.EnsureInTransaction(doc)\n    for element_id, type_name, diameter, connected, target_id in mapped:\n        element = get(element_id)\n        element.ChangeTypeId(ElementId(int(target_id)))\n        if isinstance(element, Pipe):\n            element.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(mm(diameter))\n        swapped.append(element_id)\n    TransactionManager.Instance.TransactionTaskDone()\n    return swapped\n\n\n# ---------- Step 5: Check that every element is still connected ----------\ndef check_still_connected(lookup, swapped):\n    \"\"\"An element fails when it has fewer connected connectors than before the swap.\"\"\"\n    before = dict((row[0], row[3]) for row in lookup[0])\n    disconnected = []\n    for element_id in swapped:\n        now = sum(1 for c in connectors_of(get(element_id)) if c.IsConnected)\n        if now < before.get(element_id, 0):\n            disconnected.append(element_id)\n    return disconnected\n\n\n# ---------- Step 6: Mark problems red and report ----------\ndef report_swap(lookup, swapped, disconnected, preview):\n    mapped, unmapped = lookup\n    TransactionManager.Instance.EnsureInTransaction(doc)\n    paint_red([row[0] for row in unmapped] + disconnected)\n    TransactionManager.Instance.TransactionTaskDone()\n    lines = ['%d elements can be swapped, %d have no match in the mapping table.' % (len(mapped), len(unmapped))]\n    lines.append('Preview only: nothing was changed.' if preview else '%d elements swapped.' % len(swapped))\n    lines += ['Unmapped: element %s (%s, %s mm)' % (r[0], r[1], r[2]) for r in unmapped]\n    lines += ['Disconnected after swap: element %s' % i for i in disconnected]\n    return lines\n\n# ---------- run all steps in order ----------\ndef run(direction, systems, preview, mapping_path, diameter_tolerance):\n    mapping = load_mapping(mapping_path, direction)  # Step 1\n    elements = collect_elements(systems)  # Step 2\n    lookup = lookup_targets(elements, mapping, diameter_tolerance)  # Step 3\n    swapped = swap_types(lookup, preview)  # Step 4\n    disconnected = check_still_connected(lookup, swapped)  # Step 5\n    result = report_swap(lookup, swapped, disconnected, preview)  # Step 6\n    return result\n\n\nOUT = run(IN[0], IN[1], IN[2], IN[3], IN[4])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "55ea01f86f1754ae97c899908496adcd",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "4992310e5b74520aa6c10fb7f4fc76d9",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "ac9d50b74b37535085cb05f19e9af3da",
+          "Name": "IN[1]",
+          "Description": "Input #1",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "58cc9b31f49b5613971d0649bd5c7254",
+          "Name": "IN[2]",
+          "Description": "Input #2",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "841702c7407b53d08502b5db24d1b6a2",
+          "Name": "IN[3]",
+          "Description": "Input #3",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "70804d60cbcd55a3afe6ab7ac30666b9",
+          "Name": "IN[4]",
+          "Description": "Input #4",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "33ef20800a545cb2b53453eec0b61e7e",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "CoreNodeModels.Watch, CoreNodeModels",
+      "NodeType": "ExtensionNode",
+      "Id": "58873fe0231b56ea903edac4b07c435d",
+      "Inputs": [
+        {
+          "Id": "d94b30dc382a5997b65e8ecb74821472",
+          "Name": "",
+          "Description": "Node to show output from",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "ba58f593f9585cfd8c15cf9c3f9d9b6d",
+          "Name": "",
+          "Description": "Node output",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Visualize the output of node."
+    }
+  ],
+  "Connectors": [
+    {
+      "Start": "4607ce83f9ff5c77aaf1d9d7293222ac",
+      "End": "4992310e5b74520aa6c10fb7f4fc76d9",
+      "Id": "95a1f2bdc99c59fba150179a477c695b",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "78340769dae95b95b03974e85e6ae1d7",
+      "End": "ac9d50b74b37535085cb05f19e9af3da",
+      "Id": "9769d098385155669d461ac3fb8ef8c0",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "f187cf9ea3d452dd873c3b21adfb2929",
+      "End": "58cc9b31f49b5613971d0649bd5c7254",
+      "Id": "23e23251cdfa5175b88e049b11000663",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "26f357157f935a949ef5abcec5ecabe4",
+      "End": "841702c7407b53d08502b5db24d1b6a2",
+      "Id": "66622d25258955818e286ac394333159",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "cec26d6e2eb25b32b00115f498b6c7f7",
+      "End": "70804d60cbcd55a3afe6ab7ac30666b9",
+      "Id": "982a7785fdc352569e5628192b95b8f4",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "33ef20800a545cb2b53453eec0b61e7e",
+      "End": "d94b30dc382a5997b65e8ecb74821472",
+      "Id": "c80d5f1031a55e399ab1827d4d6a823d",
+      "IsHidden": "False"
+    }
+  ],
+  "Dependencies": [],
+  "NodeLibraryDependencies": [],
+  "Thumbnail": "",
+  "GraphDocumentationURL": null,
+  "ExtensionWorkspaceData": [],
+  "Author": "Alinda Bhattacharjee",
+  "Linting": {
+    "activeLinter": "None",
+    "activeLinterId": "7b75fb44-43fd-4631-a878-29f4d5d8399a",
+    "warningCount": 0,
+    "errorCount": 0
+  },
+  "Bindings": [],
+  "View": {
+    "Dynamo": {
+      "ScaleFactor": 1.0,
+      "HasRunWithoutCrash": true,
+      "IsVisibleInDynamoLibrary": true,
+      "Version": "2.17.0.3472",
+      "RunType": "Manual",
+      "RunPeriod": "1000"
+    },
+    "Camera": {
+      "Name": "Background Preview",
+      "EyeX": -17.0,
+      "EyeY": 24.0,
+      "EyeZ": 50.0,
+      "LookX": 12.0,
+      "LookY": -13.0,
+      "LookZ": -58.0,
+      "UpX": 0.0,
+      "UpY": 1.0,
+      "UpZ": 0.0
+    },
+    "ConnectorPins": [],
+    "NodeViews": [
+      {
+        "Name": "Swap direction (\"Wavin -> Geberit\" or \"Geberit -> Wavin\")",
+        "ShowGeometry": true,
+        "Id": "62cdda4def405b56b6937fe952640b9b",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 80
+      },
+      {
+        "Name": "Systems to include (comma separated, part of system name)",
+        "ShowGeometry": true,
+        "Id": "99054d043195570f95542d0e7491955d",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 220
+      },
+      {
+        "Name": "Preview only (true = change nothing)",
+        "ShowGeometry": true,
+        "Id": "caa0b0545bc0550592c2be3ff84e6fa1",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 360
+      },
+      {
+        "Name": "Product mapping table (.csv)",
+        "ShowGeometry": true,
+        "Id": "ba1312187517534bac3d253cb058d576",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 700
+      },
+      {
+        "Name": "Diameter equivalence rule (mm)",
+        "ShowGeometry": true,
+        "Id": "b7b30815be29556e83ce0e1d6739bb9e",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 840
+      },
+      {
+        "Name": "Product swap: Wavin ↔ Geberit – all steps in one node",
+        "ShowGeometry": true,
+        "Id": "55ea01f86f1754ae97c899908496adcd",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 560,
+        "Y": 80
+      },
+      {
+        "Name": "Watch: result",
+        "ShowGeometry": true,
+        "Id": "58873fe0231b56ea903edac4b07c435d",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 1100,
+        "Y": 80
+      }
+    ],
+    "Annotations": [
+      {
+        "Id": "a776d329bb7e5029ba58640442d9eb2d",
+        "Title": "Controllable inputs (change these per project)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "62cdda4def405b56b6937fe952640b9b",
+          "99054d043195570f95542d0e7491955d",
+          "caa0b0545bc0550592c2be3ff84e6fa1"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 20,
+        "Width": 380,
+        "Height": 500,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 450,
+        "TextblockHeight": 40.0,
+        "Background": "#FFB5D3A0"
+      },
+      {
+        "Id": "7e0360337629531fabac1687ba5cf28e",
+        "Title": "Fixed rules (company standards, change with care)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "ba1312187517534bac3d253cb058d576",
+          "b7b30815be29556e83ce0e1d6739bb9e"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 640,
+        "Width": 380,
+        "Height": 360,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 690,
+        "InitialHeight": 310,
+        "TextblockHeight": 40.0,
+        "Background": "#FFD8D8D8"
+      },
+      {
+        "Id": "dbdf9e54929057f0b525dcd2a17d76bf",
+        "Title": "Algorithm (all steps in one Python node)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "55ea01f86f1754ae97c899908496adcd"
+        ],
+        "HasNestedGroups": false,
+        "Left": 540,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFA4E1FF"
+      },
+      {
+        "Id": "a6a3133795d05189825ba1e2157ba92c",
+        "Title": "Output",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "58873fe0231b56ea903edac4b07c435d"
+        ],
+        "HasNestedGroups": false,
+        "Left": 1080,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFFFC999"
+      }
+    ],
+    "X": 40.0,
+    "Y": 40.0,
+    "Zoom": 0.45
+  }
+}

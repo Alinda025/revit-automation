@@ -1,0 +1,549 @@
+{
+  "Uuid": "55af137f3a20519ea1fc43f683a635da",
+  "IsCustomNode": false,
+  "Description": "Shaft-based element placement (single-node version). Risers, sleeves and other shaft elements have to be placed in every shaft on every level. Doing this by hand is slow and easy to get wrong when the structural model changes. This tool reads the shafts from the linked structural model and places the element at the right level and offset.",
+  "Name": "A_shaft_placement_single",
+  "ElementResolver": {
+    "ResolutionMap": {}
+  },
+  "Inputs": [],
+  "Outputs": [],
+  "Nodes": [
+    {
+      "Id": "575ead80cac0596fad8fcc850d37d711",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "8038f69c80d75f1d9547874f15635171",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "Riser : Standard",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "3e7bf5dcc9d05a65a20561e8b4c9a4a8",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "1de442d334e35842be6570acaeb25992",
+          "Name": "",
+          "Description": "int",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.IntegerSlider64Bit, CoreNodeModels",
+      "NodeType": "NumberInputNode",
+      "NumberType": "Integer",
+      "MaximumValue": 500,
+      "MinimumValue": 0,
+      "StepValue": 5,
+      "InputValue": 100,
+      "Description": "Produces integer values"
+    },
+    {
+      "Id": "d2f78fd794b15d07aa9ddee9844c040c",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "48daceb2bd635f999502aa00ecad810b",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "Level 0",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "0d7b99e97c3555e2a2980adfa2bf44e3",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "4c9f8240ce4c59c5b7c944ad19a76ea3",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "Level 9",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "486a63272f5c5dda99f741ac2ccc1033",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "4d84e9ea707e502dba1056888130888b",
+          "Name": "",
+          "Description": "bool",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.BoolSelector, CoreNodeModels",
+      "NodeType": "BooleanInputNode",
+      "InputValue": true,
+      "Description": "Enables selection between True and False"
+    },
+    {
+      "Id": "ebd7ca12a36f52618d706eda8cb5b85e",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "884320426c4d5afa978657096fac54ea",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "\"STR\";",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "Id": "6aee5f519efd5004987cd30c683ae213",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "b81cf0514d0c5da2b1fcce718620cb2f",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "50;",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 1: Read shafts from the linked structural model ----------\ndef read_shafts(link_filter):\n    \"\"\"Shaft openings in the linked structural model, as boxes in host coordinates.\n    Returns rows: [shaft_id, min_x, min_y, min_z, max_x, max_y, max_z] (feet).\"\"\"\n    links = [l for l in FilteredElementCollector(doc).OfClass(RevitLinkInstance)\n             if link_filter.lower() in l.Name.lower()]\n    if not links:\n        raise Exception('No linked model whose name contains \"%s\".' % link_filter)\n    link_doc = links[0].GetLinkDocument()\n    if link_doc is None:\n        raise Exception('The linked structural model is not loaded.')\n    transform = links[0].GetTotalTransform()\n    rows = []\n    shafts = (FilteredElementCollector(link_doc)\n              .OfCategory(BuiltInCategory.OST_ShaftOpening)\n              .WhereElementIsNotElementType())\n    for shaft in shafts:\n        box = shaft.get_BoundingBox(None)\n        if box is None:\n            continue\n        a, b = transform.OfPoint(box.Min), transform.OfPoint(box.Max)\n        rows.append([id_int(shaft.Id), min(a.X, b.X), min(a.Y, b.Y), min(a.Z, b.Z),\n                     max(a.X, b.X), max(a.Y, b.Y), max(a.Z, b.Z)])\n    return rows\n\n\n# ---------- Step 2: Select the levels in range ----------\ndef levels_in_range(level_from, level_to):\n    \"\"\"Host levels between the two level names. Returns rows: [level_id, elevation].\"\"\"\n    levels = sorted(FilteredElementCollector(doc).OfClass(Level), key=lambda l: l.Elevation)\n    names = [l.Name for l in levels]\n    for name in (level_from, level_to):\n        if name not in names:\n            raise Exception('Level \"%s\" not found. Levels in this model: %s' % (name, ', '.join(names)))\n    low = levels[names.index(level_from)].Elevation\n    high = levels[names.index(level_to)].Elevation\n    low, high = min(low, high), max(low, high)\n    return [[id_int(l.Id), l.Elevation] for l in levels if low - 1e-6 <= l.Elevation <= high + 1e-6]\n\n\n# ---------- Step 3: Compute placement points (shaft corner + offset) ----------\ndef placement_points(shafts, levels, offset_mm):\n    \"\"\"One point per shaft per level the shaft passes through.\n    Returns rows: [shaft_id, level_id, x, y, z, shaft_width, shaft_depth] (feet).\"\"\"\n    offset = mm(offset_mm)\n    points = []\n    for shaft_id, x0, y0, z0, x1, y1, z1 in shafts:\n        for level_id, elevation in levels:\n            if z0 - 1e-6 <= elevation <= z1 + 1e-6:\n                points.append([shaft_id, level_id, x0 + offset, y0 + offset, elevation, x1 - x0, y1 - y0])\n    return points\n\n\n# ---------- Step 4: Check the clearance rule ----------\ndef check_fit(points, offset_mm, clearance_mm):\n    \"\"\"A point fits when the shaft is wide and deep enough for offset + clearance.\n    Returns [points_that_fit, flagged_points].\"\"\"\n    needed = mm(offset_mm) + mm(clearance_mm)\n    fits, flagged = [], []\n    for point in points:\n        width, depth = point[5], point[6]\n        (fits if width >= needed and depth >= needed else flagged).append(point)\n    return [fits, flagged]\n\n\n# ---------- Step 5: Place the family instances ----------\nfrom Autodesk.Revit.DB.Structure import StructuralType\n\n\ndef find_symbol(full_name):\n    for symbol in FilteredElementCollector(doc).OfClass(FamilySymbol):\n        if type_full_name(symbol) == full_name:\n            return symbol\n    return None\n\n\ndef place_elements(fit, family_type, preview):\n    \"\"\"Places one instance per fitting point and writes the shaft id to Comments.\n    Returns the ids of the placed elements (empty in preview mode).\"\"\"\n    points = fit[0]\n    if preview or not points:\n        return []\n    symbol = find_symbol(family_type)\n    if symbol is None:\n        raise Exception('Family type not found: \"%s\" (use \"Family : Type\").' % family_type)\n    placed = []\n    TransactionManager.Instance.EnsureInTransaction(doc)\n    if not symbol.IsActive:\n        symbol.Activate()\n        doc.Regenerate()\n    for shaft_id, level_id, x, y, z, width, depth in points:\n        instance = doc.Create.NewFamilyInstance(XYZ(x, y, z), symbol, get(level_id),\n                                                StructuralType.NonStructural)\n        comment = instance.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)\n        if comment is not None and not comment.IsReadOnly:\n            comment.Set('Shaft %s' % shaft_id)\n        placed.append(id_int(instance.Id))\n    TransactionManager.Instance.TransactionTaskDone()\n    return placed\n\n\n# ---------- Step 6: Write the placement report ----------\ndef report(fit, placed, preview):\n    fits, flagged = fit\n    lines = ['%d placement points fit the clearance rule, %d flagged for manual check.' % (len(fits), len(flagged))]\n    lines.append('Preview only: nothing was placed.' if preview else '%d elements placed.' % len(placed))\n    for shaft_id, level_id, x, y, z, width, depth in flagged:\n        lines.append('Flagged: shaft %s on level %s is %.0f x %.0f mm.' % (shaft_id, level_id, to_mm(width), to_mm(depth)))\n    return lines\n\n# ---------- run all steps in order ----------\ndef run(family_type, offset_mm, level_from, level_to, preview, link_filter, clearance_mm):\n    shafts = read_shafts(link_filter)  # Step 1\n    levels = levels_in_range(level_from, level_to)  # Step 2\n    points = placement_points(shafts, levels, offset_mm)  # Step 3\n    fit = check_fit(points, offset_mm, clearance_mm)  # Step 4\n    placed = place_elements(fit, family_type, preview)  # Step 5\n    result = report(fit, placed, preview)  # Step 6\n    return result\n\n\nOUT = run(IN[0], IN[1], IN[2], IN[3], IN[4], IN[5], IN[6])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "106c1be70c665fb19756a705cee9fa9c",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "dff79e90c9ac5192ac8c6469e3a98bc5",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "db6764bf0459581c9c04cf75516db4f5",
+          "Name": "IN[1]",
+          "Description": "Input #1",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "6c0c4906e3c75cccb8bea9acc44c0d98",
+          "Name": "IN[2]",
+          "Description": "Input #2",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "39f056052c1a5d7fab25659cc5c6375f",
+          "Name": "IN[3]",
+          "Description": "Input #3",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "757d6604f4c7555f9e3ccfacb9ce4db7",
+          "Name": "IN[4]",
+          "Description": "Input #4",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "13a44b910e88564ca77010ba59531e25",
+          "Name": "IN[5]",
+          "Description": "Input #5",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "fd05437e137d5b66a3f495e9da92c046",
+          "Name": "IN[6]",
+          "Description": "Input #6",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "a3d4ffde8e78560da1db7cb88266c205",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "CoreNodeModels.Watch, CoreNodeModels",
+      "NodeType": "ExtensionNode",
+      "Id": "b9a7af1fc8b358dab70629ded1214c81",
+      "Inputs": [
+        {
+          "Id": "4ea6c994591b56dbad89f4996cc85392",
+          "Name": "",
+          "Description": "Node to show output from",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "52a86eb382ef52d1979c66019e8ad6eb",
+          "Name": "",
+          "Description": "Node output",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Visualize the output of node."
+    }
+  ],
+  "Connectors": [
+    {
+      "Start": "8038f69c80d75f1d9547874f15635171",
+      "End": "dff79e90c9ac5192ac8c6469e3a98bc5",
+      "Id": "ce8232393f56583c85be0330b2aa74ba",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "1de442d334e35842be6570acaeb25992",
+      "End": "db6764bf0459581c9c04cf75516db4f5",
+      "Id": "2b98ef0a4d4f5f298819c0e6295b7697",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "48daceb2bd635f999502aa00ecad810b",
+      "End": "6c0c4906e3c75cccb8bea9acc44c0d98",
+      "Id": "2ae688421181590b9b5d3790cdba9667",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "4c9f8240ce4c59c5b7c944ad19a76ea3",
+      "End": "39f056052c1a5d7fab25659cc5c6375f",
+      "Id": "cfa116bbb91054c4babbfa914dae0396",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "4d84e9ea707e502dba1056888130888b",
+      "End": "757d6604f4c7555f9e3ccfacb9ce4db7",
+      "Id": "50bf8d63da3e52d2935b14909cfd4343",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "884320426c4d5afa978657096fac54ea",
+      "End": "13a44b910e88564ca77010ba59531e25",
+      "Id": "f9b7baf42e985243a5b96f201d368947",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "b81cf0514d0c5da2b1fcce718620cb2f",
+      "End": "fd05437e137d5b66a3f495e9da92c046",
+      "Id": "8b1a4c524cdd5e51ae0573428c345f74",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "a3d4ffde8e78560da1db7cb88266c205",
+      "End": "4ea6c994591b56dbad89f4996cc85392",
+      "Id": "412b2441ac2256fcb0b5f53bbf50c103",
+      "IsHidden": "False"
+    }
+  ],
+  "Dependencies": [],
+  "NodeLibraryDependencies": [],
+  "Thumbnail": "",
+  "GraphDocumentationURL": null,
+  "ExtensionWorkspaceData": [],
+  "Author": "Alinda Bhattacharjee",
+  "Linting": {
+    "activeLinter": "None",
+    "activeLinterId": "7b75fb44-43fd-4631-a878-29f4d5d8399a",
+    "warningCount": 0,
+    "errorCount": 0
+  },
+  "Bindings": [],
+  "View": {
+    "Dynamo": {
+      "ScaleFactor": 1.0,
+      "HasRunWithoutCrash": true,
+      "IsVisibleInDynamoLibrary": true,
+      "Version": "2.17.0.3472",
+      "RunType": "Manual",
+      "RunPeriod": "1000"
+    },
+    "Camera": {
+      "Name": "Background Preview",
+      "EyeX": -17.0,
+      "EyeY": 24.0,
+      "EyeZ": 50.0,
+      "LookX": 12.0,
+      "LookY": -13.0,
+      "LookZ": -58.0,
+      "UpX": 0.0,
+      "UpY": 1.0,
+      "UpZ": 0.0
+    },
+    "ConnectorPins": [],
+    "NodeViews": [
+      {
+        "Name": "Placement family type (\"Family : Type\")",
+        "ShowGeometry": true,
+        "Id": "575ead80cac0596fad8fcc850d37d711",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 80
+      },
+      {
+        "Name": "Offset from shaft wall (mm)",
+        "ShowGeometry": true,
+        "Id": "3e7bf5dcc9d05a65a20561e8b4c9a4a8",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 220
+      },
+      {
+        "Name": "Level range: from (level name)",
+        "ShowGeometry": true,
+        "Id": "d2f78fd794b15d07aa9ddee9844c040c",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 360
+      },
+      {
+        "Name": "Level range: to (level name)",
+        "ShowGeometry": true,
+        "Id": "0d7b99e97c3555e2a2980adfa2bf44e3",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 500
+      },
+      {
+        "Name": "Preview only (true = place nothing)",
+        "ShowGeometry": true,
+        "Id": "486a63272f5c5dda99f741ac2ccc1033",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 640
+      },
+      {
+        "Name": "Structural model: text in the link name",
+        "ShowGeometry": true,
+        "Id": "ebd7ca12a36f52618d706eda8cb5b85e",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 980
+      },
+      {
+        "Name": "Clearance rule (mm, company standard)",
+        "ShowGeometry": true,
+        "Id": "6aee5f519efd5004987cd30c683ae213",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 1120
+      },
+      {
+        "Name": "Shaft-based element placement – all steps in one node",
+        "ShowGeometry": true,
+        "Id": "106c1be70c665fb19756a705cee9fa9c",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 560,
+        "Y": 80
+      },
+      {
+        "Name": "Watch: result",
+        "ShowGeometry": true,
+        "Id": "b9a7af1fc8b358dab70629ded1214c81",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 1100,
+        "Y": 80
+      }
+    ],
+    "Annotations": [
+      {
+        "Id": "3e87ff6cedad516cb5a857f3e714c0a1",
+        "Title": "Controllable inputs (change these per project)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "575ead80cac0596fad8fcc850d37d711",
+          "3e7bf5dcc9d05a65a20561e8b4c9a4a8",
+          "d2f78fd794b15d07aa9ddee9844c040c",
+          "0d7b99e97c3555e2a2980adfa2bf44e3",
+          "486a63272f5c5dda99f741ac2ccc1033"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 20,
+        "Width": 380,
+        "Height": 780,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 730,
+        "TextblockHeight": 40.0,
+        "Background": "#FFB5D3A0"
+      },
+      {
+        "Id": "66913b3db0095828b2a80d1b686def42",
+        "Title": "Fixed rules (company standards, change with care)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "ebd7ca12a36f52618d706eda8cb5b85e",
+          "6aee5f519efd5004987cd30c683ae213"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 920,
+        "Width": 380,
+        "Height": 360,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 970,
+        "InitialHeight": 310,
+        "TextblockHeight": 40.0,
+        "Background": "#FFD8D8D8"
+      },
+      {
+        "Id": "3ac53ee9f30d51bebdd75b8b0565502a",
+        "Title": "Algorithm (all steps in one Python node)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "106c1be70c665fb19756a705cee9fa9c"
+        ],
+        "HasNestedGroups": false,
+        "Left": 540,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFA4E1FF"
+      },
+      {
+        "Id": "0cdb60ae4a895cd7898c57090c8714a5",
+        "Title": "Output",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "b9a7af1fc8b358dab70629ded1214c81"
+        ],
+        "HasNestedGroups": false,
+        "Left": 1080,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFFFC999"
+      }
+    ],
+    "X": 40.0,
+    "Y": 40.0,
+    "Zoom": 0.45
+  }
+}

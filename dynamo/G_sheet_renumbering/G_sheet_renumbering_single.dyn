@@ -1,0 +1,553 @@
+{
+  "Uuid": "81aecd0d7d8855afbe9b74c798e7bda6",
+  "IsCustomNode": false,
+  "Description": "Sheet renumbering (single-node version). When sheets are added or reordered, renumbering them by hand often fails because Revit does not allow two sheets with the same number at the same time. This tool sorts the sheets, gives them temporary numbers first and then the final numbers, so no conflict can happen.",
+  "Name": "G_sheet_renumbering_single",
+  "ElementResolver": {
+    "ResolutionMap": {}
+  },
+  "Inputs": [],
+  "Outputs": [],
+  "Nodes": [
+    {
+      "Id": "5cd133dbee835748972e4bd88d878feb",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "2a3ce2220f9954b7aa1694a8c68416ad",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "W-",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "4bcfa02068e1544eadab687f2d7b4666",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "857ee5fc718254ada634f3f303577c5f",
+          "Name": "",
+          "Description": "int",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.IntegerSlider64Bit, CoreNodeModels",
+      "NodeType": "NumberInputNode",
+      "NumberType": "Integer",
+      "MaximumValue": 999,
+      "MinimumValue": 0,
+      "StepValue": 1,
+      "InputValue": 1,
+      "Description": "Produces integer values"
+    },
+    {
+      "Id": "a30c68de50735f9381a9fbd2c42890f5",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "a2ea04e88d5e5e9bb0bbc76a4b289055",
+          "Name": "",
+          "Description": "int",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.IntegerSlider64Bit, CoreNodeModels",
+      "NodeType": "NumberInputNode",
+      "NumberType": "Integer",
+      "MaximumValue": 10,
+      "MinimumValue": 1,
+      "StepValue": 1,
+      "InputValue": 1,
+      "Description": "Produces integer values"
+    },
+    {
+      "Id": "47b0fd33b61257469b8e015867ae1b0d",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "1442e1e9d1e35dd6a109b6d72e814781",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "number",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "b071a4baaa2157dd9dae755719567d8c",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "84168c317cdc51139c8387c7a33682dd",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "ed1d82d47f985cd18072dbb2207effb8",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "7f6858aec1ff5abca84b3b12ed8e56d0",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "3;",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "Id": "e598b5d2e3995c26abad59c7b5ec9b63",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "08acde6510eb595d84e9121e2e1ab6f7",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "\"TMP-\";",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 1: Collect and sort the sheets ----------\ndef collect_sheets(sort_by, only_starting_with):\n    \"\"\"Returns rows: [sheet_id, current_number, name] in the chosen order (placeholders are skipped).\"\"\"\n    rows = []\n    for sheet in FilteredElementCollector(doc).OfClass(ViewSheet):\n        if sheet.IsPlaceholder or not sheet.SheetNumber.startswith(only_starting_with or ''):\n            continue\n        rows.append([id_int(sheet.Id), sheet.SheetNumber, sheet.Name])\n    column = 2 if sort_by.strip().lower() == 'name' else 1\n    return sorted(rows, key=lambda r: r[column])\n\n\n# ---------- Step 2: Compute the new numbers ----------\ndef new_numbers(sheets, prefix, start, step, digits):\n    \"\"\"Returns rows: [sheet_id, old_number, new_number].\"\"\"\n    plan = []\n    for index, (sheet_id, number, name) in enumerate(sheets):\n        plan.append([sheet_id, number, '%s%s' % (prefix, str(int(start) + index * int(step)).zfill(int(digits)))])\n    taken = set(s.SheetNumber for s in FilteredElementCollector(doc).OfClass(ViewSheet)) - set(r[1] for r in plan)\n    clashes = [r[2] for r in plan if r[2] in taken]\n    if clashes:\n        raise Exception('These numbers are used by sheets outside the selection: %s' % ', '.join(clashes))\n    return plan\n\n\n# ---------- Step 3: Give every sheet a temporary number ----------\ndef temporary_numbers(plan, temp_prefix):\n    \"\"\"Step 1 of 2: unique temporary numbers, so the final numbers cannot conflict.\"\"\"\n    TransactionManager.Instance.EnsureInTransaction(doc)\n    for index, (sheet_id, old, new) in enumerate(plan):\n        get(sheet_id).SheetNumber = '%s%04d' % (temp_prefix, index)\n    TransactionManager.Instance.TransactionTaskDone()\n    return len(plan)\n\n\n# ---------- Step 4: Give every sheet its final number ----------\ndef final_numbers(plan, temp_done):\n    \"\"\"Step 2 of 2: the final numbers.\"\"\"\n    TransactionManager.Instance.EnsureInTransaction(doc)\n    for sheet_id, old, new in plan:\n        get(sheet_id).SheetNumber = new\n    TransactionManager.Instance.TransactionTaskDone()\n    return len(plan)\n\n\n# ---------- Step 5: Check that all numbers are unique ----------\ndef check_unique(final_done):\n    numbers = [s.SheetNumber for s in FilteredElementCollector(doc).OfClass(ViewSheet)]\n    return sorted(set(n for n in numbers if numbers.count(n) > 1))\n\n\n# ---------- Step 6: Report old and new numbers ----------\ndef report_numbers(plan, duplicates):\n    lines = ['%s -> %s' % (old, new) for sheet_id, old, new in plan]\n    lines.append('Duplicate numbers: %s' % ', '.join(duplicates) if duplicates else 'All sheet numbers are unique.')\n    return lines\n\n# ---------- run all steps in order ----------\ndef run(prefix, start, step, sort_by, only_starting_with, digits, temp_prefix):\n    sheets = collect_sheets(sort_by, only_starting_with)  # Step 1\n    plan = new_numbers(sheets, prefix, start, step, digits)  # Step 2\n    temp_done = temporary_numbers(plan, temp_prefix)  # Step 3\n    final_done = final_numbers(plan, temp_done)  # Step 4\n    duplicates = check_unique(final_done)  # Step 5\n    result = report_numbers(plan, duplicates)  # Step 6\n    return result\n\n\nOUT = run(IN[0], IN[1], IN[2], IN[3], IN[4], IN[5], IN[6])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "74847b399d2a5b6593450240bd759a93",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "e87a7db75b575fea91ded6683f7e250c",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "8a45813e997f50f09d1dae0492cf0730",
+          "Name": "IN[1]",
+          "Description": "Input #1",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "33911710168953aabd2563ffdf643b49",
+          "Name": "IN[2]",
+          "Description": "Input #2",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "97475f5856a350d7b078908178ab9548",
+          "Name": "IN[3]",
+          "Description": "Input #3",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "a1e665b1b59257e99286645127bed066",
+          "Name": "IN[4]",
+          "Description": "Input #4",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "4a80501084665d48bdca84fe455d457c",
+          "Name": "IN[5]",
+          "Description": "Input #5",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "e59a9d2566075e0e9910a12d78798000",
+          "Name": "IN[6]",
+          "Description": "Input #6",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "d2a837d2b01e50a98886e9b5e183747b",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "CoreNodeModels.Watch, CoreNodeModels",
+      "NodeType": "ExtensionNode",
+      "Id": "a5dc6f0f5e045434a74f83dfe5c65cea",
+      "Inputs": [
+        {
+          "Id": "f3e176bcd1255920821de889da46138b",
+          "Name": "",
+          "Description": "Node to show output from",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "345f770704a35f81ada8fdef06d5cf7a",
+          "Name": "",
+          "Description": "Node output",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Visualize the output of node."
+    }
+  ],
+  "Connectors": [
+    {
+      "Start": "2a3ce2220f9954b7aa1694a8c68416ad",
+      "End": "e87a7db75b575fea91ded6683f7e250c",
+      "Id": "2ca6ab0ab4615ea0b1aa25bad5881b76",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "857ee5fc718254ada634f3f303577c5f",
+      "End": "8a45813e997f50f09d1dae0492cf0730",
+      "Id": "b82bd81242ab55df884b8b208e199490",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "a2ea04e88d5e5e9bb0bbc76a4b289055",
+      "End": "33911710168953aabd2563ffdf643b49",
+      "Id": "2891dcf5423f5d06afd31baf86d4f7d5",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "1442e1e9d1e35dd6a109b6d72e814781",
+      "End": "97475f5856a350d7b078908178ab9548",
+      "Id": "6bde43a423f853e1800e0782a9349bdb",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "84168c317cdc51139c8387c7a33682dd",
+      "End": "a1e665b1b59257e99286645127bed066",
+      "Id": "6a107375417051f3b3ba006ab913f912",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "7f6858aec1ff5abca84b3b12ed8e56d0",
+      "End": "4a80501084665d48bdca84fe455d457c",
+      "Id": "66b1dc7f93f3529bbd8241bff01a9312",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "08acde6510eb595d84e9121e2e1ab6f7",
+      "End": "e59a9d2566075e0e9910a12d78798000",
+      "Id": "e20801e1b88e51378d8c1b8528cde8a4",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "d2a837d2b01e50a98886e9b5e183747b",
+      "End": "f3e176bcd1255920821de889da46138b",
+      "Id": "4b6b2c53fd27508dbc3cbda40ac71152",
+      "IsHidden": "False"
+    }
+  ],
+  "Dependencies": [],
+  "NodeLibraryDependencies": [],
+  "Thumbnail": "",
+  "GraphDocumentationURL": null,
+  "ExtensionWorkspaceData": [],
+  "Author": "Alinda Bhattacharjee",
+  "Linting": {
+    "activeLinter": "None",
+    "activeLinterId": "7b75fb44-43fd-4631-a878-29f4d5d8399a",
+    "warningCount": 0,
+    "errorCount": 0
+  },
+  "Bindings": [],
+  "View": {
+    "Dynamo": {
+      "ScaleFactor": 1.0,
+      "HasRunWithoutCrash": true,
+      "IsVisibleInDynamoLibrary": true,
+      "Version": "2.17.0.3472",
+      "RunType": "Manual",
+      "RunPeriod": "1000"
+    },
+    "Camera": {
+      "Name": "Background Preview",
+      "EyeX": -17.0,
+      "EyeY": 24.0,
+      "EyeZ": 50.0,
+      "LookX": 12.0,
+      "LookY": -13.0,
+      "LookZ": -58.0,
+      "UpX": 0.0,
+      "UpY": 1.0,
+      "UpZ": 0.0
+    },
+    "ConnectorPins": [],
+    "NodeViews": [
+      {
+        "Name": "Number prefix",
+        "ShowGeometry": true,
+        "Id": "5cd133dbee835748972e4bd88d878feb",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 80
+      },
+      {
+        "Name": "Start number",
+        "ShowGeometry": true,
+        "Id": "4bcfa02068e1544eadab687f2d7b4666",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 220
+      },
+      {
+        "Name": "Step",
+        "ShowGeometry": true,
+        "Id": "a30c68de50735f9381a9fbd2c42890f5",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 360
+      },
+      {
+        "Name": "Sort by (\"number\" or \"name\")",
+        "ShowGeometry": true,
+        "Id": "47b0fd33b61257469b8e015867ae1b0d",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 500
+      },
+      {
+        "Name": "Only sheets whose current number starts with (empty = all)",
+        "ShowGeometry": true,
+        "Id": "b071a4baaa2157dd9dae755719567d8c",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 640
+      },
+      {
+        "Name": "Number of digits (company standard)",
+        "ShowGeometry": true,
+        "Id": "ed1d82d47f985cd18072dbb2207effb8",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 980
+      },
+      {
+        "Name": "Temporary prefix used during renumbering",
+        "ShowGeometry": true,
+        "Id": "e598b5d2e3995c26abad59c7b5ec9b63",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 1120
+      },
+      {
+        "Name": "Sheet renumbering – all steps in one node",
+        "ShowGeometry": true,
+        "Id": "74847b399d2a5b6593450240bd759a93",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 560,
+        "Y": 80
+      },
+      {
+        "Name": "Watch: result",
+        "ShowGeometry": true,
+        "Id": "a5dc6f0f5e045434a74f83dfe5c65cea",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 1100,
+        "Y": 80
+      }
+    ],
+    "Annotations": [
+      {
+        "Id": "d84ddd7dd6405d4390b9447fa649b9cf",
+        "Title": "Controllable inputs (change these per project)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "5cd133dbee835748972e4bd88d878feb",
+          "4bcfa02068e1544eadab687f2d7b4666",
+          "a30c68de50735f9381a9fbd2c42890f5",
+          "47b0fd33b61257469b8e015867ae1b0d",
+          "b071a4baaa2157dd9dae755719567d8c"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 20,
+        "Width": 380,
+        "Height": 780,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 730,
+        "TextblockHeight": 40.0,
+        "Background": "#FFB5D3A0"
+      },
+      {
+        "Id": "67e1c26f65085c118ae95970b0794433",
+        "Title": "Fixed rules (company standards, change with care)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "ed1d82d47f985cd18072dbb2207effb8",
+          "e598b5d2e3995c26abad59c7b5ec9b63"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 920,
+        "Width": 380,
+        "Height": 360,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 970,
+        "InitialHeight": 310,
+        "TextblockHeight": 40.0,
+        "Background": "#FFD8D8D8"
+      },
+      {
+        "Id": "573d0da49b6e5b8a81c5399ba2ab4113",
+        "Title": "Algorithm (all steps in one Python node)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "74847b399d2a5b6593450240bd759a93"
+        ],
+        "HasNestedGroups": false,
+        "Left": 540,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFA4E1FF"
+      },
+      {
+        "Id": "9dd02316420a5adfa2d1e835841035d7",
+        "Title": "Output",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "a5dc6f0f5e045434a74f83dfe5c65cea"
+        ],
+        "HasNestedGroups": false,
+        "Left": 1080,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFFFC999"
+      }
+    ],
+    "X": 40.0,
+    "Y": 40.0,
+    "Zoom": 0.45
+  }
+}

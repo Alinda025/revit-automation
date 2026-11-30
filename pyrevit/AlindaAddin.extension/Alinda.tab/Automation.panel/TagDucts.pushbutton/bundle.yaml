@@ -1,0 +1,5 @@
+title: Tag Ducts
+tooltip: >-
+  Tags the ducts in the active view by system and size with the right tag type.
+  Skips ducts that are too short or already tagged. One undo for the whole run.
+author: Alinda Bhattacharjee

@@ -1,0 +1,457 @@
+{
+  "Uuid": "bc7bc846e7255f8a9e9715ac4db39781",
+  "IsCustomNode": false,
+  "Description": "Connection checker for prefab assemblies (single-node version). Before an assembly goes to production, every connection must be right: no open ends, the same size on both sides, reducers matching the pipes they join, and muff/spigot joints facing the flow. This tool checks all of that for the selected assemblies and colours every failure red.",
+  "Name": "D_connection_checker_single",
+  "ElementResolver": {
+    "ResolutionMap": {}
+  },
+  "Inputs": [],
+  "Outputs": [],
+  "Nodes": [
+    {
+      "Id": "b73fa92cba0d5bb3bacf063405d503d0",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "3b4e36e68a11538392f8e535531f269c",
+          "Name": "",
+          "Description": "bool",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.BoolSelector, CoreNodeModels",
+      "NodeType": "BooleanInputNode",
+      "InputValue": true,
+      "Description": "Enables selection between True and False"
+    },
+    {
+      "Id": "dcf31114cd5a57548191e11813926384",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "74a330683b8b50d19b9adfd1f67a74e0",
+          "Name": "",
+          "Description": "double",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.DoubleSlider, CoreNodeModels",
+      "NodeType": "NumberInputNode",
+      "NumberType": "Double",
+      "MaximumValue": 5.0,
+      "MinimumValue": 0.0,
+      "StepValue": 0.5,
+      "InputValue": 1.0,
+      "Description": "Produces numeric values"
+    },
+    {
+      "Id": "d01c76abe7ae5ad9bd89d53a5fedacf3",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "75140913c4b058f58b8840d5e33b3f87",
+          "Name": "",
+          "Description": "bool",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.BoolSelector, CoreNodeModels",
+      "NodeType": "BooleanInputNode",
+      "InputValue": true,
+      "Description": "Enables selection between True and False"
+    },
+    {
+      "Id": "13cc510ccbca53e6bfd4d12778da887f",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "ae10fb5679b55927af6dfd3d397157ac",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "\"mof\";",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "Id": "f949f7d645d554ee911f95c512d76126",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "5dd67ef55c485cc387e2f0a9aec4c4d1",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "0.5;",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 1: Collect the elements of the assembly ----------\ndef collect_assembly(use_selection):\n    \"\"\"Element ids from the current selection; selected assemblies are expanded into their parts.\"\"\"\n    if not use_selection:\n        raise Exception('Select the assembly (or its parts) in Revit and set \"use selection\" to true.')\n    ids = selected_ids(True)\n    if not ids:\n        raise Exception('Nothing is selected in Revit.')\n    return ids\n\n\n# ---------- Step 2: Read every connector ----------\ndef read_connectors(element_ids):\n    \"\"\"Returns rows: [element_id, connected, own_size_mm, partner_id, partner_size_mm, distance_mm].\n    partner_id is -1 for an open end.\"\"\"\n    rows = []\n    for element_id in element_ids:\n        for connector in connectors_of(get(element_id)):\n            partner = None\n            if connector.IsConnected:\n                for other in connector.AllRefs:\n                    if id_int(other.Owner.Id) != element_id and other.ConnectorType != ConnectorType.Logical:\n                        partner = other\n                        break\n            if partner is None:\n                rows.append([element_id, False, connector_size_mm(connector), -1, 0.0, 0.0])\n            else:\n                rows.append([element_id, True, connector_size_mm(connector), id_int(partner.Owner.Id),\n                             connector_size_mm(partner), round(to_mm(connector.Origin.DistanceTo(partner.Origin)), 2)])\n    return rows\n\n\n# ---------- Step 3: Check open ends, sizes and positions ----------\ndef check_basic(rows, tolerance_mm, size_tolerance):\n    \"\"\"Returns rows: [element_id, reason].\"\"\"\n    failures = []\n    for element_id, connected, size, partner_id, partner_size, distance in rows:\n        if not connected:\n            failures.append([element_id, 'Open connector (%s mm)' % size])\n        elif abs(size - partner_size) > size_tolerance:\n            failures.append([element_id, 'Size %s mm joins %s mm on element %s' % (size, partner_size, partner_id)])\n        elif distance > tolerance_mm:\n            failures.append([element_id, 'Connector %s mm away from element %s' % (distance, partner_id)])\n    return failures\n\n\n# ---------- Step 4: Check reducers against the pipes they join ----------\ndef check_reducers(element_ids, size_tolerance):\n    \"\"\"A reducer (transition) must have the same size on each side as the element it connects to.\"\"\"\n    failures = []\n    for element_id in element_ids:\n        element = get(element_id)\n        if not isinstance(element, FamilyInstance) or element.MEPModel is None:\n            continue\n        part_type = element.Symbol.Family.get_Parameter(BuiltInParameter.FAMILY_CONTENT_PART_TYPE)\n        if part_type is None or part_type.AsInteger() != int(PartType.Transition):\n            continue\n        for connector in connectors_of(element):\n            for other in connector.AllRefs:\n                if id_int(other.Owner.Id) == element_id or other.ConnectorType == ConnectorType.Logical:\n                    continue\n                if abs(connector_size_mm(connector) - connector_size_mm(other)) > size_tolerance:\n                    failures.append([element_id, 'Reducer end %s mm joins %s mm' %\n                                     (connector_size_mm(connector), connector_size_mm(other))])\n    return failures\n\n\n# ---------- Step 5: Check muff and spigot direction ----------\ndef check_muff_spigot(element_ids, muff_keyword):\n    \"\"\"Muff/spigot fittings: the connector named with the muff keyword must receive the flow\n    (FlowDirectionType.In), so the spigot of the next part sits in the muff in flow direction.\n    Assumes the muff connector's Description contains the keyword in the fitting family.\"\"\"\n    failures = []\n    for element_id in element_ids:\n        element = get(element_id)\n        if not isinstance(element, FamilyInstance) or muff_keyword.lower() not in element.Symbol.Family.Name.lower():\n            continue\n        for connector in connectors_of(element):\n            if muff_keyword.lower() in (connector.Description or '').lower() and connector.Direction == FlowDirectionType.Out:\n                failures.append([element_id, 'Muff faces downstream: the spigot is against the flow'])\n    return failures\n\n\n# ---------- Step 6: Colour failures red and list them ----------\ndef report_checks(basic_failures, reducer_failures, muff_failures, colour):\n    failures = basic_failures + reducer_failures + muff_failures\n    if colour and failures:\n        TransactionManager.Instance.EnsureInTransaction(doc)\n        paint_red(sorted(set(f[0] for f in failures)))\n        TransactionManager.Instance.TransactionTaskDone()\n    if not failures:\n        return ['All connections passed.']\n    return ['Element %s: %s' % (f[0], f[1]) for f in failures]\n\n# ---------- run all steps in order ----------\ndef run(use_selection, tolerance_mm, colour, muff_keyword, size_tolerance):\n    element_ids = collect_assembly(use_selection)  # Step 1\n    rows = read_connectors(element_ids)  # Step 2\n    basic_failures = check_basic(rows, tolerance_mm, size_tolerance)  # Step 3\n    reducer_failures = check_reducers(element_ids, size_tolerance)  # Step 4\n    muff_failures = check_muff_spigot(element_ids, muff_keyword)  # Step 5\n    result = report_checks(basic_failures, reducer_failures, muff_failures, colour)  # Step 6\n    return result\n\n\nOUT = run(IN[0], IN[1], IN[2], IN[3], IN[4])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "a3982f8abb9b563ba70f931ea68bdc12",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "d51f8e82bbf75f7c96b4b5bbce55be2f",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "f43b010c09815bbfa9cf885e5de667d3",
+          "Name": "IN[1]",
+          "Description": "Input #1",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "361f140413b555df8ae784497f475ebc",
+          "Name": "IN[2]",
+          "Description": "Input #2",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "645f24ede1805f0a93186c41d339140f",
+          "Name": "IN[3]",
+          "Description": "Input #3",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "994a067c7b0b5098b2b9a18a895cadac",
+          "Name": "IN[4]",
+          "Description": "Input #4",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "b1aa6f8cf85757adbf07dc78f7ee8dd4",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "CoreNodeModels.Watch, CoreNodeModels",
+      "NodeType": "ExtensionNode",
+      "Id": "dc4d6fb645475e14b106434c7e840d2f",
+      "Inputs": [
+        {
+          "Id": "6ad4f0d2a1175daa9531f86aec72152b",
+          "Name": "",
+          "Description": "Node to show output from",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "74ef59e31d4f50dc938ae13c4efd1e5a",
+          "Name": "",
+          "Description": "Node output",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Visualize the output of node."
+    }
+  ],
+  "Connectors": [
+    {
+      "Start": "3b4e36e68a11538392f8e535531f269c",
+      "End": "d51f8e82bbf75f7c96b4b5bbce55be2f",
+      "Id": "559f47e255af56ce87421b377543ec32",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "74a330683b8b50d19b9adfd1f67a74e0",
+      "End": "f43b010c09815bbfa9cf885e5de667d3",
+      "Id": "42407a3f83305e22a5b8f88242303bb8",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "75140913c4b058f58b8840d5e33b3f87",
+      "End": "361f140413b555df8ae784497f475ebc",
+      "Id": "30b8e01f869f55e8b022e71eb4a0e261",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "ae10fb5679b55927af6dfd3d397157ac",
+      "End": "645f24ede1805f0a93186c41d339140f",
+      "Id": "e28c045ff903576aae1ad77c79df7919",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "5dd67ef55c485cc387e2f0a9aec4c4d1",
+      "End": "994a067c7b0b5098b2b9a18a895cadac",
+      "Id": "07ec785f051f55a6876a55a36b0f9504",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "b1aa6f8cf85757adbf07dc78f7ee8dd4",
+      "End": "6ad4f0d2a1175daa9531f86aec72152b",
+      "Id": "bc6c117ed32f50d7a2f76b6a84c7fec9",
+      "IsHidden": "False"
+    }
+  ],
+  "Dependencies": [],
+  "NodeLibraryDependencies": [],
+  "Thumbnail": "",
+  "GraphDocumentationURL": null,
+  "ExtensionWorkspaceData": [],
+  "Author": "Alinda Bhattacharjee",
+  "Linting": {
+    "activeLinter": "None",
+    "activeLinterId": "7b75fb44-43fd-4631-a878-29f4d5d8399a",
+    "warningCount": 0,
+    "errorCount": 0
+  },
+  "Bindings": [],
+  "View": {
+    "Dynamo": {
+      "ScaleFactor": 1.0,
+      "HasRunWithoutCrash": true,
+      "IsVisibleInDynamoLibrary": true,
+      "Version": "2.17.0.3472",
+      "RunType": "Manual",
+      "RunPeriod": "1000"
+    },
+    "Camera": {
+      "Name": "Background Preview",
+      "EyeX": -17.0,
+      "EyeY": 24.0,
+      "EyeZ": 50.0,
+      "LookX": 12.0,
+      "LookY": -13.0,
+      "LookZ": -58.0,
+      "UpX": 0.0,
+      "UpY": 1.0,
+      "UpZ": 0.0
+    },
+    "ConnectorPins": [],
+    "NodeViews": [
+      {
+        "Name": "Assembly to check: use the current selection",
+        "ShowGeometry": true,
+        "Id": "b73fa92cba0d5bb3bacf063405d503d0",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 80
+      },
+      {
+        "Name": "Position tolerance (mm)",
+        "ShowGeometry": true,
+        "Id": "dcf31114cd5a57548191e11813926384",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 220
+      },
+      {
+        "Name": "Colour results",
+        "ShowGeometry": true,
+        "Id": "d01c76abe7ae5ad9bd89d53a5fedacf3",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 360
+      },
+      {
+        "Name": "Muff spigot rule: text in the fitting family name",
+        "ShowGeometry": true,
+        "Id": "13cc510ccbca53e6bfd4d12778da887f",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 700
+      },
+      {
+        "Name": "Reducer rule: allowed size difference (mm)",
+        "ShowGeometry": true,
+        "Id": "f949f7d645d554ee911f95c512d76126",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 840
+      },
+      {
+        "Name": "Connection checker for prefab assemblies – all steps in one node",
+        "ShowGeometry": true,
+        "Id": "a3982f8abb9b563ba70f931ea68bdc12",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 560,
+        "Y": 80
+      },
+      {
+        "Name": "Watch: result",
+        "ShowGeometry": true,
+        "Id": "dc4d6fb645475e14b106434c7e840d2f",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 1100,
+        "Y": 80
+      }
+    ],
+    "Annotations": [
+      {
+        "Id": "768682d2fbbc51c1bb572c07f5ff734c",
+        "Title": "Controllable inputs (change these per project)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "b73fa92cba0d5bb3bacf063405d503d0",
+          "dcf31114cd5a57548191e11813926384",
+          "d01c76abe7ae5ad9bd89d53a5fedacf3"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 20,
+        "Width": 380,
+        "Height": 500,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 450,
+        "TextblockHeight": 40.0,
+        "Background": "#FFB5D3A0"
+      },
+      {
+        "Id": "9f499d0002bf5b2d8c2260566f3071c0",
+        "Title": "Fixed rules (company standards, change with care)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "13cc510ccbca53e6bfd4d12778da887f",
+          "f949f7d645d554ee911f95c512d76126"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 640,
+        "Width": 380,
+        "Height": 360,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 690,
+        "InitialHeight": 310,
+        "TextblockHeight": 40.0,
+        "Background": "#FFD8D8D8"
+      },
+      {
+        "Id": "80572fd44ba158ca89b7da8185488eef",
+        "Title": "Algorithm (all steps in one Python node)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "a3982f8abb9b563ba70f931ea68bdc12"
+        ],
+        "HasNestedGroups": false,
+        "Left": 540,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFA4E1FF"
+      },
+      {
+        "Id": "f6d957b2e8c857209bd7ca7af2399878",
+        "Title": "Output",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "dc4d6fb645475e14b106434c7e840d2f"
+        ],
+        "HasNestedGroups": false,
+        "Left": 1080,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFFFC999"
+      }
+    ],
+    "X": 40.0,
+    "Y": 40.0,
+    "Zoom": 0.45
+  }
+}

@@ -1,0 +1,558 @@
+{
+  "Uuid": "cba0a4a3553e53c7a786f38cea1ffc35",
+  "IsCustomNode": false,
+  "Description": "Clash-free sewage routing (single-node version). Sewage pipes have to follow the sizes from the calculation, keep a minimum slope and stay clear of beams, floors and walls. This tool builds each route from the calculation table, moves it away from clashes, creates the pipes and fittings, and then checks every connection and its eccentricity.",
+  "Name": "B_clash_free_routing_single",
+  "ElementResolver": {
+    "ResolutionMap": {}
+  },
+  "Inputs": [],
+  "Outputs": [],
+  "Nodes": [
+    {
+      "Id": "b1485153d13452a693fa1d4979204feb",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "79e0fcee3b5b5c6794418131a6456921",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "Sanitary",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "76f154496826546393b176e678fe4f19",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "6cdc03c99d885ddebb5d9bd5d12a692d",
+          "Name": "",
+          "Description": "double",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.DoubleSlider, CoreNodeModels",
+      "NodeType": "NumberInputNode",
+      "NumberType": "Double",
+      "MaximumValue": 3.0,
+      "MinimumValue": 0.5,
+      "StepValue": 0.1,
+      "InputValue": 1.0,
+      "Description": "Produces numeric values"
+    },
+    {
+      "Id": "303a51b8da58551396dcab4399bcdfdd",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "7fb0921511c95cf2a2a76f3fe0aed189",
+          "Name": "",
+          "Description": "int",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.IntegerSlider64Bit, CoreNodeModels",
+      "NodeType": "NumberInputNode",
+      "NumberType": "Integer",
+      "MaximumValue": 200,
+      "MinimumValue": 0,
+      "StepValue": 5,
+      "InputValue": 50,
+      "Description": "Produces integer values"
+    },
+    {
+      "Id": "6d6a56c283cf572aaeec6a0c4b28c315",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "9c7b39d5da875b00990dd9444e18aa86",
+          "Name": "",
+          "Description": "double",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.DoubleSlider, CoreNodeModels",
+      "NodeType": "NumberInputNode",
+      "NumberType": "Double",
+      "MaximumValue": 10.0,
+      "MinimumValue": 0.0,
+      "StepValue": 0.5,
+      "InputValue": 2.0,
+      "Description": "Produces numeric values"
+    },
+    {
+      "Id": "4bf6162c09a951f6a2f523c2c9ec05a4",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "ed29aaabfe7f58c5adcc4daffe452518",
+          "Name": "",
+          "Description": "file",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.Filename, CoreNodeModels",
+      "NodeType": "ExtensionNode",
+      "HintPath": "C:\\Projects\\calculation_table.csv",
+      "InputValue": "C:\\Projects\\calculation_table.csv",
+      "Description": "Allows you to select a file on the system and returns its file path"
+    },
+    {
+      "Id": "5e5c5546ae3d5dc68773a0e3e251e9e5",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "b080257e73e4575ea54aed1e6d65df0e",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "\"Default\";",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "Id": "4c6fe267a72154e69febb64d087d1175",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "64c9720851ee5f13b24d36c51192c83d",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "10;",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 1: Import the calculation sizes ----------\nimport csv\n\n\ndef read_table(table_path):\n    \"\"\"CSV columns: section, start_x_mm, start_y_mm, start_z_mm, end_x_mm, end_y_mm, end_z_mm, diameter_mm.\n    Returns rows: [section, sx, sy, sz, ex, ey, ez, diameter] in feet.\"\"\"\n    rows = []\n    with open(table_path, newline='', encoding='utf-8-sig') as handle:\n        for line in csv.DictReader(handle):\n            try:\n                values = [mm(line[k]) for k in ('start_x_mm', 'start_y_mm', 'start_z_mm',\n                                                 'end_x_mm', 'end_y_mm', 'end_z_mm', 'diameter_mm')]\n            except (KeyError, ValueError) as error:\n                raise Exception('Bad row in calculation table: %s (%s)' % (line, error))\n            rows.append([line['section']] + values)\n    if not rows:\n        raise Exception('The calculation table is empty.')\n    return rows\n\n\n# ---------- Step 2: Generate routes with the required slope ----------\ndef build_routes(sections, slope_pct):\n    \"\"\"Orthogonal route: along X, then along Y; the height drops with the slope over the length.\n    Returns rows: [section, diameter, [[x, y, z], ...]].\"\"\"\n    slope = slope_pct / 100.0\n    routes = []\n    for section, sx, sy, sz, ex, ey, ez, diameter in sections:\n        run_x, run_y = abs(ex - sx), abs(ey - sy)\n        corner_z = sz - run_x * slope\n        end_z = corner_z - run_y * slope\n        points = [[sx, sy, sz], [ex, sy, corner_z], [ex, ey, end_z]]\n        points = [p for i, p in enumerate(points) if i == 0 or\n                  abs(p[0] - points[i - 1][0]) + abs(p[1] - points[i - 1][1]) > 1e-6]\n        routes.append([section, diameter, points])\n    return routes\n\n\n# ---------- Step 3: Collect structural obstacles ----------\ndef collect_obstacles():\n    \"\"\"Boxes of beams, floors and walls in the host model: [min_x, min_y, min_z, max_x, max_y, max_z].\"\"\"\n    boxes = []\n    for category in (BuiltInCategory.OST_StructuralFraming, BuiltInCategory.OST_Floors, BuiltInCategory.OST_Walls):\n        for element in FilteredElementCollector(doc).OfCategory(category).WhereElementIsNotElementType():\n            box = element.get_BoundingBox(None)\n            if box is not None:\n                boxes.append([box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z])\n    return boxes\n\n\n# ---------- Step 4: Shift routes away from clashes ----------\ndef segment_clashes(p, q, radius, boxes, clearance):\n    \"\"\"Samples the segment every ~50 mm and tests it against the boxes grown by radius + clearance.\"\"\"\n    grow = radius + clearance\n    length = sum((q[i] - p[i]) ** 2 for i in range(3)) ** 0.5\n    samples = max(2, int(length / mm(50)))\n    for k in range(samples + 1):\n        t = float(k) / samples\n        x, y, z = [p[i] + (q[i] - p[i]) * t for i in range(3)]\n        for b in boxes:\n            if b[0] - grow <= x <= b[3] + grow and b[1] - grow <= y <= b[4] + grow and b[2] - grow <= z <= b[5] + grow:\n                return True\n    return False\n\n\ndef resolve_clashes(routes, obstacles, clearance_mm, max_shifts):\n    \"\"\"If a route clashes, move it down by one clearance step and test again.\n    Returns [clear_routes, unresolved_sections].\"\"\"\n    step, clearance = mm(clearance_mm), mm(clearance_mm)\n    clear, unresolved = [], []\n    for section, diameter, points in routes:\n        for attempt in range(int(max_shifts) + 1):\n            moved = [[x, y, z - attempt * step] for x, y, z in points]\n            if not any(segment_clashes(moved[i], moved[i + 1], diameter / 2.0, obstacles, clearance)\n                       for i in range(len(moved) - 1)):\n                clear.append([section, diameter, moved])\n                break\n        else:\n            unresolved.append(section)\n    return [clear, unresolved]\n\n\n# ---------- Step 5: Create pipes and fittings ----------\ndef first_of(cls, name):\n    for element in FilteredElementCollector(doc).OfClass(cls):\n        if element.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString() == name:\n            return element\n    return None\n\n\ndef closest_connectors(pipe_a, pipe_b):\n    pairs = [(a, b) for a in connectors_of(pipe_a) for b in connectors_of(pipe_b)]\n    return min(pairs, key=lambda ab: ab[0].Origin.DistanceTo(ab[1].Origin))\n\n\ndef create_pipes(resolved, system_name, pipe_type_name):\n    \"\"\"Creates one pipe per segment with the calculated diameter and an elbow at each corner.\n    Returns rows: [section, [pipe_ids]].\"\"\"\n    clear = resolved[0]\n    system_type = first_of(PipingSystemType, system_name)\n    pipe_type = first_of(PipeType, pipe_type_name)\n    if system_type is None or pipe_type is None:\n        raise Exception('Pipe system type \"%s\" or pipe type \"%s\" not found.' % (system_name, pipe_type_name))\n    levels = sorted(FilteredElementCollector(doc).OfClass(Level), key=lambda l: l.Elevation)\n    created = []\n    TransactionManager.Instance.EnsureInTransaction(doc)\n    for section, diameter, points in clear:\n        level = [l for l in levels if l.Elevation <= points[0][2]] or levels[:1]\n        pipes = []\n        for i in range(len(points) - 1):\n            pipe = Pipe.Create(doc, system_type.Id, pipe_type.Id, level[-1].Id, XYZ(*points[i]), XYZ(*points[i + 1]))\n            pipe.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(diameter)\n            pipes.append(pipe)\n        for i in range(len(pipes) - 1):\n            a, b = closest_connectors(pipes[i], pipes[i + 1])\n            doc.Create.NewElbowFitting(a, b)\n        created.append([section, [id_int(p.Id) for p in pipes]])\n    TransactionManager.Instance.TransactionTaskDone()\n    return created\n\n\n# ---------- Step 6: Check connections and eccentricity ----------\ndef check_connections(created, tolerance_mm):\n    \"\"\"Every joint must be connected, the same size on both sides, and within the eccentricity tolerance.\n    Returns rows: [element_id, reason].\"\"\"\n    tolerance = mm(tolerance_mm)\n    failures = []\n    for section, pipe_ids in created:\n        for index, pipe_id in enumerate(pipe_ids):\n            pipe = get(pipe_id)\n            for connector in connectors_of(pipe):\n                is_route_end = (index == 0 or index == len(pipe_ids) - 1) and not connector.IsConnected\n                if is_route_end:\n                    continue\n                if not connector.IsConnected:\n                    failures.append([pipe_id, 'Section %s: open connector' % section])\n                    continue\n                for other in connector.AllRefs:\n                    if other.Owner.Id == pipe.Id or other.ConnectorType == ConnectorType.Logical:\n                        continue\n                    if connector.Origin.DistanceTo(other.Origin) > tolerance:\n                        failures.append([pipe_id, 'Section %s: eccentricity %.1f mm' %\n                                         (section, to_mm(connector.Origin.DistanceTo(other.Origin)))])\n                    if abs(connector_size_mm(connector) - connector_size_mm(other)) > 0.5:\n                        failures.append([pipe_id, 'Section %s: size %s mm joins %s mm' %\n                                         (section, connector_size_mm(connector), connector_size_mm(other))])\n    return failures\n\n\n# ---------- Step 7: Mark failures red and report ----------\ndef report_routing(failures, resolved, created):\n    TransactionManager.Instance.EnsureInTransaction(doc)\n    paint_red(sorted(set(f[0] for f in failures)))\n    TransactionManager.Instance.TransactionTaskDone()\n    lines = ['%d sections routed, %d could not be cleared of clashes.' % (len(created), len(resolved[1]))]\n    lines += ['Not routed (clash): section %s' % s for s in resolved[1]]\n    lines += ['Element %s: %s' % (f[0], f[1]) for f in failures] or ['All connections passed.']\n    return lines\n\n# ---------- run all steps in order ----------\ndef run(system_name, slope_pct, clearance_mm, tolerance_mm, table_path, pipe_type_name, max_shifts):\n    sections = read_table(table_path)  # Step 1\n    routes = build_routes(sections, slope_pct)  # Step 2\n    obstacles = collect_obstacles()  # Step 3\n    resolved = resolve_clashes(routes, obstacles, clearance_mm, max_shifts)  # Step 4\n    created = create_pipes(resolved, system_name, pipe_type_name)  # Step 5\n    failures = check_connections(created, tolerance_mm)  # Step 6\n    result = report_routing(failures, resolved, created)  # Step 7\n    return result\n\n\nOUT = run(IN[0], IN[1], IN[2], IN[3], IN[4], IN[5], IN[6])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "4e09ede5696d5533a3bab4f29c3484c4",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "0f6e9785d6bd55c18f57b67e54bcedb1",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "a63231c4071656d3b951a754c5ab386d",
+          "Name": "IN[1]",
+          "Description": "Input #1",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "ccf81fca6d1f5acb97ad30192c520897",
+          "Name": "IN[2]",
+          "Description": "Input #2",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "8091b6fb9ce159abb6ccf74c6fd3a41f",
+          "Name": "IN[3]",
+          "Description": "Input #3",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "9706e165b6ca5fe7ab31bde79b136c7e",
+          "Name": "IN[4]",
+          "Description": "Input #4",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "0e8eb1df1a5152cf9b72ec91019b192d",
+          "Name": "IN[5]",
+          "Description": "Input #5",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "feb6181472f752b3a1eafbc5943b6e9e",
+          "Name": "IN[6]",
+          "Description": "Input #6",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "4bc522f3eaed5291baa71358942feaf2",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "CoreNodeModels.Watch, CoreNodeModels",
+      "NodeType": "ExtensionNode",
+      "Id": "8b4c614c04ee51a4b4d394ea33be6681",
+      "Inputs": [
+        {
+          "Id": "dc6afb3164e5541fada47da35448f384",
+          "Name": "",
+          "Description": "Node to show output from",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "7f3665e5adab5b46bfb0cea544acda5c",
+          "Name": "",
+          "Description": "Node output",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Visualize the output of node."
+    }
+  ],
+  "Connectors": [
+    {
+      "Start": "79e0fcee3b5b5c6794418131a6456921",
+      "End": "0f6e9785d6bd55c18f57b67e54bcedb1",
+      "Id": "4b03a3ac6fa954179bb571fe7cc7cbd1",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "6cdc03c99d885ddebb5d9bd5d12a692d",
+      "End": "a63231c4071656d3b951a754c5ab386d",
+      "Id": "b0414eee829e5f9691301eec0c9ade55",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "7fb0921511c95cf2a2a76f3fe0aed189",
+      "End": "ccf81fca6d1f5acb97ad30192c520897",
+      "Id": "a0c1c5906e16539c8a864e0c6e587325",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "9c7b39d5da875b00990dd9444e18aa86",
+      "End": "8091b6fb9ce159abb6ccf74c6fd3a41f",
+      "Id": "0b3a271c0b365cba890bef23ffa05678",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "ed29aaabfe7f58c5adcc4daffe452518",
+      "End": "9706e165b6ca5fe7ab31bde79b136c7e",
+      "Id": "1fc26ba6c6d25484b71367b095e77741",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "b080257e73e4575ea54aed1e6d65df0e",
+      "End": "0e8eb1df1a5152cf9b72ec91019b192d",
+      "Id": "a7bd0b71976954f8a30c70ac52f3e709",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "64c9720851ee5f13b24d36c51192c83d",
+      "End": "feb6181472f752b3a1eafbc5943b6e9e",
+      "Id": "73a8ad3b7c1b5a30b5feb0141b643ebc",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "4bc522f3eaed5291baa71358942feaf2",
+      "End": "dc6afb3164e5541fada47da35448f384",
+      "Id": "6410529709075baebe59fa679fd69fd1",
+      "IsHidden": "False"
+    }
+  ],
+  "Dependencies": [],
+  "NodeLibraryDependencies": [],
+  "Thumbnail": "",
+  "GraphDocumentationURL": null,
+  "ExtensionWorkspaceData": [],
+  "Author": "Alinda Bhattacharjee",
+  "Linting": {
+    "activeLinter": "None",
+    "activeLinterId": "7b75fb44-43fd-4631-a878-29f4d5d8399a",
+    "warningCount": 0,
+    "errorCount": 0
+  },
+  "Bindings": [],
+  "View": {
+    "Dynamo": {
+      "ScaleFactor": 1.0,
+      "HasRunWithoutCrash": true,
+      "IsVisibleInDynamoLibrary": true,
+      "Version": "2.17.0.3472",
+      "RunType": "Manual",
+      "RunPeriod": "1000"
+    },
+    "Camera": {
+      "Name": "Background Preview",
+      "EyeX": -17.0,
+      "EyeY": 24.0,
+      "EyeZ": 50.0,
+      "LookX": 12.0,
+      "LookY": -13.0,
+      "LookZ": -58.0,
+      "UpX": 0.0,
+      "UpY": 1.0,
+      "UpZ": 0.0
+    },
+    "ConnectorPins": [],
+    "NodeViews": [
+      {
+        "Name": "System type (pipe system type name)",
+        "ShowGeometry": true,
+        "Id": "b1485153d13452a693fa1d4979204feb",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 80
+      },
+      {
+        "Name": "Minimum slope (%)",
+        "ShowGeometry": true,
+        "Id": "76f154496826546393b176e678fe4f19",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 220
+      },
+      {
+        "Name": "Clearance to structure (mm)",
+        "ShowGeometry": true,
+        "Id": "303a51b8da58551396dcab4399bcdfdd",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 360
+      },
+      {
+        "Name": "Eccentricity tolerance (mm)",
+        "ShowGeometry": true,
+        "Id": "6d6a56c283cf572aaeec6a0c4b28c315",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 500
+      },
+      {
+        "Name": "Calculation table (.csv)",
+        "ShowGeometry": true,
+        "Id": "4bf6162c09a951f6a2f523c2c9ec05a4",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 640
+      },
+      {
+        "Name": "Pipe type (NEN / ISSO size rules are in the table)",
+        "ShowGeometry": true,
+        "Id": "5e5c5546ae3d5dc68773a0e3e251e9e5",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 980
+      },
+      {
+        "Name": "Maximum clearance steps before giving up",
+        "ShowGeometry": true,
+        "Id": "4c6fe267a72154e69febb64d087d1175",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 1120
+      },
+      {
+        "Name": "Clash-free sewage routing – all steps in one node",
+        "ShowGeometry": true,
+        "Id": "4e09ede5696d5533a3bab4f29c3484c4",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 560,
+        "Y": 80
+      },
+      {
+        "Name": "Watch: result",
+        "ShowGeometry": true,
+        "Id": "8b4c614c04ee51a4b4d394ea33be6681",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 1100,
+        "Y": 80
+      }
+    ],
+    "Annotations": [
+      {
+        "Id": "01c5921ba4b35484879c1bfb5e147c68",
+        "Title": "Controllable inputs (change these per project)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "b1485153d13452a693fa1d4979204feb",
+          "76f154496826546393b176e678fe4f19",
+          "303a51b8da58551396dcab4399bcdfdd",
+          "6d6a56c283cf572aaeec6a0c4b28c315",
+          "4bf6162c09a951f6a2f523c2c9ec05a4"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 20,
+        "Width": 380,
+        "Height": 780,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 730,
+        "TextblockHeight": 40.0,
+        "Background": "#FFB5D3A0"
+      },
+      {
+        "Id": "36e89bfc8e665c718b291318551a2fc7",
+        "Title": "Fixed rules (company standards, change with care)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "5e5c5546ae3d5dc68773a0e3e251e9e5",
+          "4c6fe267a72154e69febb64d087d1175"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 920,
+        "Width": 380,
+        "Height": 360,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 970,
+        "InitialHeight": 310,
+        "TextblockHeight": 40.0,
+        "Background": "#FFD8D8D8"
+      },
+      {
+        "Id": "8869e11afee551ef9d8c4106157164e6",
+        "Title": "Algorithm (all steps in one Python node)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "4e09ede5696d5533a3bab4f29c3484c4"
+        ],
+        "HasNestedGroups": false,
+        "Left": 540,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFA4E1FF"
+      },
+      {
+        "Id": "40bc9aadc4365f95a71ee5cce731b7c9",
+        "Title": "Output",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "8b4c614c04ee51a4b4d394ea33be6681"
+        ],
+        "HasNestedGroups": false,
+        "Left": 1080,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFFFC999"
+      }
+    ],
+    "X": 40.0,
+    "Y": 40.0,
+    "Zoom": 0.45
+  }
+}

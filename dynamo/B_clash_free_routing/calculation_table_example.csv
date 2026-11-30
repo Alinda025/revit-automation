@@ -1,0 +1,4 @@
+section,start_x_mm,start_y_mm,start_z_mm,end_x_mm,end_y_mm,end_z_mm,diameter_mm
+S1,0,0,2600,4000,0,2560,110
+S2,4000,0,2560,4000,3000,2530,110
+S3,1500,2000,2700,1500,0,2680,75

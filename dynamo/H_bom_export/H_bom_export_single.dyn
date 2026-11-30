@@ -1,0 +1,454 @@
+{
+  "Uuid": "53df91f1e43d5730823c8cd52547257b",
+  "IsCustomNode": false,
+  "Description": "Bill of materials export (single-node version). The workshop needs a parts list per prefab assembly: product code, size, cut length and quantity. This tool reads the parts of the selected assemblies, rounds the lengths, groups equal parts and writes a CSV that opens directly in Excel.",
+  "Name": "H_bom_export_single",
+  "ElementResolver": {
+    "ResolutionMap": {}
+  },
+  "Inputs": [],
+  "Outputs": [],
+  "Nodes": [
+    {
+      "Id": "d6ec6c887ef45994bc46b6a5244ef0f9",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "1d9187d1e8da57b68946acd6893ea32f",
+          "Name": "",
+          "Description": "bool",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.BoolSelector, CoreNodeModels",
+      "NodeType": "BooleanInputNode",
+      "InputValue": true,
+      "Description": "Enables selection between True and False"
+    },
+    {
+      "Id": "d6765344f19a5455b58ca6ab830131e5",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "37a9bfc087555c0cac3ede947ac5ca91",
+          "Name": "",
+          "Description": "string",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.StringInput, CoreNodeModels",
+      "NodeType": "StringInputNode",
+      "InputValue": "assembly",
+      "Description": "Creates a string."
+    },
+    {
+      "Id": "a58911c129185cb0b61d4adcdcff47da",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "729e66eb30b851efb10b5a8e6742ff46",
+          "Name": "",
+          "Description": "file",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "CoreNodeModels.Input.Filename, CoreNodeModels",
+      "NodeType": "ExtensionNode",
+      "HintPath": "C:\\Projects\\bill_of_materials.csv",
+      "InputValue": "C:\\Projects\\bill_of_materials.csv",
+      "Description": "Allows you to select a file on the system and returns its file path"
+    },
+    {
+      "Id": "96eb32b2866b574c9cb372ba3c32da3a",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "c0f7e0af97615942887a297b192f5cc9",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "5;",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "Id": "6285de749ce85abbbc71e03ebf2d0e63",
+      "Inputs": [],
+      "Outputs": [
+        {
+          "Id": "99d30fa287c2554abed41f394b36774d",
+          "Name": "",
+          "Description": "code",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "ConcreteType": "Dynamo.Graph.Nodes.CodeBlockNodeModel, DynamoCore",
+      "NodeType": "CodeBlockNode",
+      "Code": "\"Product Code\";",
+      "Description": "Allows for DesignScript code to be authored directly"
+    },
+    {
+      "ConcreteType": "PythonNodeModels.PythonNode, PythonNodeModels",
+      "Code": "import clr\nclr.AddReference('RevitAPI')\nfrom Autodesk.Revit.DB import *\nfrom Autodesk.Revit.DB.Plumbing import *\nfrom Autodesk.Revit.DB.Mechanical import *\nclr.AddReference('RevitServices')\nfrom RevitServices.Persistence import DocumentManager\nfrom RevitServices.Transactions import TransactionManager\n\ndoc = DocumentManager.Instance.CurrentDBDocument\nuidoc = DocumentManager.Instance.CurrentUIApplication.ActiveUIDocument\n\n\n# ---------- small helpers (same in every node) ----------\ndef mm(value):\n    \"\"\"Millimetres -> Revit internal units (feet). UnitTypeId works in Revit 2021+.\"\"\"\n    return UnitUtils.ConvertToInternalUnits(float(value), UnitTypeId.Millimeters)\n\n\ndef to_mm(value):\n    \"\"\"Revit internal units (feet) -> millimetres.\"\"\"\n    return UnitUtils.ConvertFromInternalUnits(value, UnitTypeId.Millimeters)\n\n\ndef id_int(element_id):\n    \"\"\"ElementId -> int. Revit 2024+ uses .Value (Int64); older versions use .IntegerValue.\"\"\"\n    return element_id.Value if hasattr(element_id, 'Value') else element_id.IntegerValue\n\n\ndef get(int_id):\n    \"\"\"int -> element. Revit 2024/2025 build ElementId from an Int64.\"\"\"\n    return doc.GetElement(ElementId(int(int_id)))\n\n\ndef connectors_of(element):\n    \"\"\"All MEP connectors of a pipe, duct, fitting or accessory.\"\"\"\n    manager = None\n    if isinstance(element, MEPCurve):\n        manager = element.ConnectorManager\n    elif isinstance(element, FamilyInstance) and element.MEPModel is not None:\n        manager = element.MEPModel.ConnectorManager\n    return list(manager.Connectors) if manager is not None else []\n\n\ndef connector_size_mm(connector):\n    \"\"\"Round connectors: diameter. Rectangular connectors: the larger side.\"\"\"\n    if connector.Shape == ConnectorProfileType.Round:\n        return round(to_mm(connector.Radius * 2), 1)\n    return round(to_mm(max(connector.Width, connector.Height)), 1)\n\n\ndef type_full_name(symbol):\n    \"\"\"'Family : Type' for a FamilySymbol (works in CPython3, where .Name can be hidden).\"\"\"\n    type_name = symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString()\n    return '%s : %s' % (symbol.Family.Name, type_name)\n\n\ndef selected_ids(expand_assemblies=True):\n    \"\"\"Current Revit selection as ints; assemblies are expanded into their members.\"\"\"\n    ids = []\n    for eid in uidoc.Selection.GetElementIds():\n        element = doc.GetElement(eid)\n        if expand_assemblies and isinstance(element, AssemblyInstance):\n            ids.extend(id_int(m) for m in element.GetMemberIds())\n        else:\n            ids.append(id_int(eid))\n    return ids\n\n\ndef paint_red(int_ids, view=None):\n    \"\"\"Override the given elements in red in the active view (call inside a transaction).\"\"\"\n    view = view or doc.ActiveView\n    red = Color(255, 0, 0)\n    settings = OverrideGraphicSettings()\n    settings.SetProjectionLineColor(red)\n    solid = None\n    for pattern in FilteredElementCollector(doc).OfClass(FillPatternElement):\n        if pattern.GetFillPattern().IsSolidFill:\n            solid = pattern\n            break\n    if solid is not None:\n        settings.SetSurfaceForegroundPatternId(solid.Id)\n        settings.SetSurfaceForegroundPatternColor(red)\n    for i in int_ids:\n        view.SetElementOverrides(ElementId(int(i)), settings)\n\n\n# ---------- Step 1: Collect the parts of each assembly ----------\ndef assembly_parts(use_selection):\n    \"\"\"Returns rows: [assembly_name, part_id] for every member of the selected assemblies.\"\"\"\n    if not use_selection:\n        raise Exception('Select the assemblies in Revit and set \"use selection\" to true.')\n    rows = []\n    for element_id in uidoc.Selection.GetElementIds():\n        assembly = doc.GetElement(element_id)\n        if isinstance(assembly, AssemblyInstance):\n            rows.extend([assembly.AssemblyTypeName, id_int(m)] for m in assembly.GetMemberIds())\n    if not rows:\n        raise Exception('No assemblies in the current selection.')\n    return rows\n\n\n# ---------- Step 2: Read product code, size and length ----------\ndef read_code(element, name):\n    for holder in (element, doc.GetElement(element.GetTypeId())):\n        if holder is None:\n            continue\n        parameter = holder.LookupParameter(name)\n        if parameter is not None and parameter.HasValue:\n            return parameter.AsString() or parameter.AsValueString() or ''\n    return ''\n\n\ndef read_parts(parts, code_parameter):\n    \"\"\"Returns rows: [assembly, part_id, product_code, size_mm, length_mm] (length 0 for fittings).\"\"\"\n    rows = []\n    for assembly, part_id in parts:\n        element = get(part_id)\n        sizes = [connector_size_mm(c) for c in connectors_of(element)]\n        length = 0.0\n        if isinstance(element, MEPCurve):\n            length = to_mm(element.get_Parameter(BuiltInParameter.CURVE_ELEM_LENGTH).AsDouble())\n        rows.append([assembly, part_id, read_code(element, code_parameter), max(sizes or [0]), length])\n    return rows\n\n\n# ---------- Step 3: Find parts without a product code ----------\ndef missing_codes(part_rows):\n    return [row[1] for row in part_rows if not row[2]]\n\n\n# ---------- Step 4: Round the cut lengths ----------\ndef round_lengths(part_rows, rounding_mm):\n    \"\"\"Rounds every length up to the next rounding step, so the workshop never cuts too short.\"\"\"\n    import math\n    step = float(rounding_mm)\n    return [row[:4] + [math.ceil(row[4] / step) * step if row[4] else 0] for row in part_rows]\n\n\n# ---------- Step 5: Group equal parts and count them ----------\ndef group_parts(rounded, group_by):\n    \"\"\"Returns rows: [assembly, product_code, size_mm, length_mm, count].\"\"\"\n    counts = {}\n    for assembly, part_id, code, size, length in rounded:\n        key = (assembly if group_by.strip().lower() == 'assembly' else 'Project', code or '(missing)', size, length)\n        counts[key] = counts.get(key, 0) + 1\n    return [list(k) + [v] for k, v in sorted(counts.items())]\n\n\n# ---------- Step 6: Write the CSV file ----------\ndef write_csv(groups, missing, csv_path):\n    import csv\n    with open(csv_path, 'w', newline='', encoding='utf-8-sig') as handle:\n        writer = csv.writer(handle, delimiter=';')\n        writer.writerow(['assembly', 'product_code', 'size_mm', 'length_mm', 'count'])\n        writer.writerows(groups)\n    lines = ['%d lines written to %s' % (len(groups), csv_path)]\n    if missing:\n        lines.append('Warning: %d parts have no product code (ids: %s)' % (len(missing), ', '.join(str(i) for i in missing)))\n    return lines\n\n# ---------- run all steps in order ----------\ndef run(use_selection, group_by, csv_path, rounding_mm, code_parameter):\n    parts = assembly_parts(use_selection)  # Step 1\n    part_rows = read_parts(parts, code_parameter)  # Step 2\n    missing = missing_codes(part_rows)  # Step 3\n    rounded = round_lengths(part_rows, rounding_mm)  # Step 4\n    groups = group_parts(rounded, group_by)  # Step 5\n    result = write_csv(groups, missing, csv_path)  # Step 6\n    return result\n\n\nOUT = run(IN[0], IN[1], IN[2], IN[3], IN[4])\n",
+      "Engine": "CPython3",
+      "EngineName": "CPython3",
+      "VariableInputPorts": true,
+      "Id": "25bf0ed48edb5853bab04b5179ac9fab",
+      "NodeType": "PythonScriptNode",
+      "Inputs": [
+        {
+          "Id": "b3e026da8ef952988834ea928d814dd9",
+          "Name": "IN[0]",
+          "Description": "Input #0",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "e62dcaf2edb05981902304bf366a7cb3",
+          "Name": "IN[1]",
+          "Description": "Input #1",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "b1b23f7f772b56709a59b21acd278fc0",
+          "Name": "IN[2]",
+          "Description": "Input #2",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "248306c5818757bda108f7fb53a19bd2",
+          "Name": "IN[3]",
+          "Description": "Input #3",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        },
+        {
+          "Id": "566a8cce18f85936a4c13da2570f1740",
+          "Name": "IN[4]",
+          "Description": "Input #4",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "eb67c1e96349526f8b3fb7f3f77d90cb",
+          "Name": "OUT",
+          "Description": "Result of the python script",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Runs an embedded Python script."
+    },
+    {
+      "ConcreteType": "CoreNodeModels.Watch, CoreNodeModels",
+      "NodeType": "ExtensionNode",
+      "Id": "38e00debec30595fa00ca75302c76c12",
+      "Inputs": [
+        {
+          "Id": "8b525c7e95ea5185b6114e55891f74cb",
+          "Name": "",
+          "Description": "Node to show output from",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Outputs": [
+        {
+          "Id": "477572d8f3915da28102703a548f6a71",
+          "Name": "",
+          "Description": "Node output",
+          "UsingDefaultValue": false,
+          "Level": 2,
+          "UseLevels": false,
+          "KeepListStructure": false
+        }
+      ],
+      "Replication": "Disabled",
+      "Description": "Visualize the output of node."
+    }
+  ],
+  "Connectors": [
+    {
+      "Start": "1d9187d1e8da57b68946acd6893ea32f",
+      "End": "b3e026da8ef952988834ea928d814dd9",
+      "Id": "72cd8bda3e5858edb4c59ce6947597ab",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "37a9bfc087555c0cac3ede947ac5ca91",
+      "End": "e62dcaf2edb05981902304bf366a7cb3",
+      "Id": "7b242d61e8325a01aa1752b297abd58f",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "729e66eb30b851efb10b5a8e6742ff46",
+      "End": "b1b23f7f772b56709a59b21acd278fc0",
+      "Id": "539dd33617f6533bb607fd74dcfe422e",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "c0f7e0af97615942887a297b192f5cc9",
+      "End": "248306c5818757bda108f7fb53a19bd2",
+      "Id": "317b131e351855548f47ed7032b361de",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "99d30fa287c2554abed41f394b36774d",
+      "End": "566a8cce18f85936a4c13da2570f1740",
+      "Id": "75e0f6d8bea7535192dd8dfe21d97b37",
+      "IsHidden": "False"
+    },
+    {
+      "Start": "eb67c1e96349526f8b3fb7f3f77d90cb",
+      "End": "8b525c7e95ea5185b6114e55891f74cb",
+      "Id": "0d3d255becb25498a5b78b8ee5f65bf6",
+      "IsHidden": "False"
+    }
+  ],
+  "Dependencies": [],
+  "NodeLibraryDependencies": [],
+  "Thumbnail": "",
+  "GraphDocumentationURL": null,
+  "ExtensionWorkspaceData": [],
+  "Author": "Alinda Bhattacharjee",
+  "Linting": {
+    "activeLinter": "None",
+    "activeLinterId": "7b75fb44-43fd-4631-a878-29f4d5d8399a",
+    "warningCount": 0,
+    "errorCount": 0
+  },
+  "Bindings": [],
+  "View": {
+    "Dynamo": {
+      "ScaleFactor": 1.0,
+      "HasRunWithoutCrash": true,
+      "IsVisibleInDynamoLibrary": true,
+      "Version": "2.17.0.3472",
+      "RunType": "Manual",
+      "RunPeriod": "1000"
+    },
+    "Camera": {
+      "Name": "Background Preview",
+      "EyeX": -17.0,
+      "EyeY": 24.0,
+      "EyeZ": 50.0,
+      "LookX": 12.0,
+      "LookY": -13.0,
+      "LookZ": -58.0,
+      "UpX": 0.0,
+      "UpY": 1.0,
+      "UpZ": 0.0
+    },
+    "ConnectorPins": [],
+    "NodeViews": [
+      {
+        "Name": "Assemblies: use the current selection",
+        "ShowGeometry": true,
+        "Id": "d6ec6c887ef45994bc46b6a5244ef0f9",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 80
+      },
+      {
+        "Name": "Group by (\"assembly\" or \"project\")",
+        "ShowGeometry": true,
+        "Id": "d6765344f19a5455b58ca6ab830131e5",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 220
+      },
+      {
+        "Name": "Output file (.csv)",
+        "ShowGeometry": true,
+        "Id": "a58911c129185cb0b61d4adcdcff47da",
+        "IsSetAsInput": true,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 360
+      },
+      {
+        "Name": "Length rounding rule (mm)",
+        "ShowGeometry": true,
+        "Id": "96eb32b2866b574c9cb372ba3c32da3a",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 700
+      },
+      {
+        "Name": "Product code parameter name",
+        "ShowGeometry": true,
+        "Id": "6285de749ce85abbbc71e03ebf2d0e63",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 0,
+        "Y": 840
+      },
+      {
+        "Name": "Bill of materials export – all steps in one node",
+        "ShowGeometry": true,
+        "Id": "25bf0ed48edb5853bab04b5179ac9fab",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 560,
+        "Y": 80
+      },
+      {
+        "Name": "Watch: result",
+        "ShowGeometry": true,
+        "Id": "38e00debec30595fa00ca75302c76c12",
+        "IsSetAsInput": false,
+        "IsSetAsOutput": false,
+        "Excluded": false,
+        "X": 1100,
+        "Y": 80
+      }
+    ],
+    "Annotations": [
+      {
+        "Id": "ca40a8b040bb51adad3e86e2bceced89",
+        "Title": "Controllable inputs (change these per project)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "d6ec6c887ef45994bc46b6a5244ef0f9",
+          "d6765344f19a5455b58ca6ab830131e5",
+          "a58911c129185cb0b61d4adcdcff47da"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 20,
+        "Width": 380,
+        "Height": 500,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 450,
+        "TextblockHeight": 40.0,
+        "Background": "#FFB5D3A0"
+      },
+      {
+        "Id": "42b4560c36eb53a5859b5d12913973bf",
+        "Title": "Fixed rules (company standards, change with care)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "96eb32b2866b574c9cb372ba3c32da3a",
+          "6285de749ce85abbbc71e03ebf2d0e63"
+        ],
+        "HasNestedGroups": false,
+        "Left": -20,
+        "Top": 640,
+        "Width": 380,
+        "Height": 360,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 690,
+        "InitialHeight": 310,
+        "TextblockHeight": 40.0,
+        "Background": "#FFD8D8D8"
+      },
+      {
+        "Id": "9511a82053b754cd867eeb44ed8656cd",
+        "Title": "Algorithm (all steps in one Python node)",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "25bf0ed48edb5853bab04b5179ac9fab"
+        ],
+        "HasNestedGroups": false,
+        "Left": 540,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFA4E1FF"
+      },
+      {
+        "Id": "b5be1ef52c5d5c16bc66e919862867bc",
+        "Title": "Output",
+        "DescriptionText": null,
+        "IsExpanded": true,
+        "WidthAdjustment": 0.0,
+        "HeightAdjustment": 0.0,
+        "Nodes": [
+          "38e00debec30595fa00ca75302c76c12"
+        ],
+        "HasNestedGroups": false,
+        "Left": 1080,
+        "Top": 20,
+        "Width": 380,
+        "Height": 220,
+        "FontSize": 30.0,
+        "GroupStyleId": "00000000000000000000000000000000",
+        "InitialTop": 70,
+        "InitialHeight": 170,
+        "TextblockHeight": 40.0,
+        "Background": "#FFFFC999"
+      }
+    ],
+    "X": 40.0,
+    "Y": 40.0,
+    "Zoom": 0.45
+  }
+}
